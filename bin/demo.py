@@ -1,15 +1,18 @@
-from ImageEpicycle import ImageEpicycle
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import cv2
-import matplotlib.pyplot as plt
-from ortools.constraint_solver import routing_enums_pb2
 import matplotlib.animation as animation
-from numpy import (newaxis, argwhere, cumsum, cos, sin, real, imag, pi,
-                   linspace, exp, c_, flip)
+import matplotlib.pyplot as plt
+from numpy import (argwhere, c_, cos, cumsum, exp, flip, imag, linspace,
+                   newaxis, pi, real, sin)
+from ortools.constraint_solver import routing_enums_pb2
+
 # import matplotlib.animation as animation
 root = Path(__file__).resolve().parents[1]
 sys.path.append(str(root))
+from ImageEpicycle import ImageEpicycle
+
 
 # Generate Epicycle
 fn = root / "assets" / "kyogre.jpg"
@@ -77,6 +80,10 @@ def update(frame):
         ln.set_ydata(-imag(d) - ofs[1])
 
 
-ani = animation.FuncAnimation(fig=fig, func=update, frames=frames, interval=50)
+ani = animation.FuncAnimation(
+    fig=fig, func=update, frames=frames, interval=40, repeat=True)
 
-plt.show()
+path = root / "assets" / "demo.gif"
+ani.save(path, dpi=150, writer=animation.PillowWriter(fps=25))
+
+# plt.show()
