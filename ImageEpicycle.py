@@ -1,3 +1,9 @@
+"""
+    Exports ImageEpicycle, a class for computing epicycles that follow image
+    contours in an aesthetically pleasing way. 
+
+    Provides a GUI for tuning metaparameters when run as a script.
+"""
 import cv2 as cv
 from numpy import c_, concatenate, imag, newaxis, real, zeros_like
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
@@ -226,7 +232,7 @@ if __name__ == "__main__":
     traceline, = ax[1].plot(0, 0, ",", c="tab:blue")
     trace2line, = ax[1].plot(0, 0, ".", c="tab:orange")
     outline, = ax[1].plot(0, 0, c="tab:orange")
-    epiline, = ax[1].plot(0, 0, c="tab:green", lw=5)
+    epiline, = ax[1].plot(0, 0, c="tab:green", lw=3)
     update_contour()
 
     plt.show()
