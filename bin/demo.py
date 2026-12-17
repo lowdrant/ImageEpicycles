@@ -59,12 +59,13 @@ frames = 100
 
 Ws = [ie.epicycle(N=n)[1] for n in Narr]
 ks = [argwhere(abs(W) > 0.1).flatten() for W in Ws]
+ks = [sorted(ks[i], key=lambda x:abs(Ws[i][x])) for i in range(len(ks))]
 
 lines = []
 for (i, (k, W)) in enumerate(zip(ks, Ws)):
     d = cumsum([0] + W[k].tolist()) / N
     a = ax.flatten()[i + 1]
-    lines.append(a.plot(real(d) + ofs[0], -imag(d) - ofs[1])[0])
+    lines.append(a.plot(real(d) + ofs[0], -imag(d) - ofs[1], color="red")[0])
 
 
 def update(frame):
