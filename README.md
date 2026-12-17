@@ -1,7 +1,7 @@
 # ImageEpicycles
 Generate epicycles that trace out image contours
 
-TODO: demo animation
+![til](./assets/demo.gif)
 
 ## Processing Pipeline
 The pipeline has three parts: image processing to extract the outline, sorting points in the outline to obtain a visually appealing trace, and extracting frequency information in the trace.
