@@ -1,20 +1,10 @@
-"""
-Generate an epicycle animation of an image's countor
-
-TODO:
-- plot circles
-- GUI to choose the amount of frequencies
-- GUI to upload new image
-- Image previewing
-"""
-# import matplotlib
-# matplotlib.use('TkAgg')  # for ipython3
-
 import cv2 as cv
 from numpy import c_, concatenate, imag, newaxis, real, zeros_like
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from scipy.fft import fft, fftfreq, fftshift, ifft
 from scipy.spatial.distance import pdist, squareform
+
+__all__ = ["ImageEpicycle"]
 
 
 def contour(gray, canny_args=[], contour_args=[]):
@@ -122,57 +112,86 @@ class ImageEpicycle:
 
 
 if __name__ == "__main__":
+    from argparse import ArgumentParser
+
     import matplotlib.pyplot as plt
-    import numpy as np
+    from matplotlib.widgets import Button, RadioButtons, Slider
 
-    try:
-        type(ie) == ImageEpicycle
-        print("using cached data")
-    except Exception:
-        print("loading data")
-        ie = ImageEpicycle("../assets/test.jpg")
-        print("generating epicycle")
-        ie.epidata()
-    try:
-        fig.clf()
-    except Exception:
-        fig = plt.figure()
+    parser = ArgumentParser()
+    parser.add_argument("fn", type=str)
+    args = parser.parse_args()
 
-    print("plotting...")
+    # TODO: require that file exist
+    ie = ImageEpicycle(args.fn)
 
-    # , fig.add_subplot(133))
-    ax = (fig.add_subplot(121), fig.add_subplot(122))
-    ax[0].sharey(ax[1])
-    ax[0].sharex(ax[1])
-
-    ax[0].set_title("traces")
-    ax[0].plot(*ie.trace, ls="dotted", alpha=0.5, label="OpenCV Trace")
-    ax[0].plot(*ie.sorted_trace, label="TSP Trace")
-    ax[0].legend()
-
-    ax[1].set_title("epicycle")
-
-    for a in ax:
+    plt.figure(1).clf()
+    fig, ax = plt.subplots(ncols=2, num=1, sharex="all", sharey="all")
+    for a in ax.flatten():
+        a.axis("off")
         a.set_aspect("equal")
+    fig.subplots_adjust(left=0.1, bottom=0.3)
 
-    fig.subplots_adjust(left=0.25, bottom=0.25)
-    axamp = fig.add_axes((0.1, 0.25, 0.0225, 0.63))
-    amp_slider = Slider(
-        ax=axamp,
-        label="Amplitude",
-        valmin=1,
-        valmax=len(ie.coeffs) // 30,
-        valinit=1,
-        orientation="vertical",
-        valstep=1
+    # Contour settings
+    t1ax = fig.add_axes((0.02, 0.3, 0.0225, 0.6))
+    t2ax = fig.add_axes((0.06, 0.3, 0.0225, 0.6))
+    tkwargs = dict(valmin=0, valmax=255, orientation="vertical", valstep=1)
+    t1slider = Slider(ax=t1ax, valinit=ie.canny_args[0], **tkwargs, label="t1")
+    t2slider = Slider(ax=t2ax, valinit=ie.canny_args[1], **tkwargs, label="t2")
+
+    radioax = fig.add_axes((0.02, 0.025, 0.45, 0.2))
+    radio3 = RadioButtons(
+        radioax, (
+            "CHAIN_APPROX_NONE", "CHAIN_APPROX_SIMPLE",
+            "CHAIN_APPROX_TC89_L1", "CHAIN_APPROX_TC89_KCOS"
+        )
     )
 
-    line, = ax[1].plot(0, 0)
+    def update_contour():
+        print(ie.canny_args, ie.contour_args)
+        ie.retrace()
+        traceline.set_data(ie.trace[0], -ie.trace[1])
+        fig.canvas.draw()
 
-    def update(val):
-        line.set_data(*ie.epicycle(amp_slider.val)
-                      [0] + ie.trace.mean(1)[:, newaxis])
-        fig.canvas.draw_idle()
-    amp_slider.on_changed(update)
+    def update_canny_args(val):
+        ie.canny_args = (t1slider.val, t2slider.val)
+        update_contour()
+
+    def update_contour_args(val):
+        ie.contour_args = (ie.contour_args[0], getattr(cv, val))
+        ie.retrace()
+        update_contour()
+
+    radio3.on_clicked(update_contour_args)
+    t1slider.on_changed(update_canny_args)
+    t2slider.on_changed(update_canny_args)
+
+    # TSP settings
+    radio4ax = fig.add_axes((0.5, 0.025, 0.45, 0.2))
+    radio4 = RadioButtons(
+        radio4ax, (
+            "AUTOMATIC", "GREEDY_DESCENT", "GUIDED_LOCAL_SEARCH",
+            "SIMULATED_ANNEALING", "TABU_SEARCH", "GENERIC_TABU_SEARCH"
+        )
+    )
+    tspax = fig.add_axes((0.63, 0.25, 0.15, 0.04))
+    tspbutton = Button(tspax, 'Solve TSP', hovercolor='0.975')
+
+    def update_lsmh(val):
+        ie.tsp_args["local_search_metaheuristic"] = getattr(
+            routing_enums_pb2.LocalSearchMetaheuristic, val
+        )
+
+    def run_tsp(event):
+        ie.epidata()
+        outline.set_data(ie.sorted_trace[0], -ie.sorted_trace[1])
+        fig.canvas.draw()
+    radio4.on_clicked(update_lsmh)
+    tspbutton.on_clicked(run_tsp)
+
+    # Initial plotting
+    ax[0].imshow(ie.img)
+    traceline, = ax[1].plot(0, 0, ".")
+    outline, = ax[1].plot(0, 0, ",-")
+    update_contour()
 
     plt.show()
