@@ -81,6 +81,7 @@ class ImageEpicycle:
         "local_search_metaheuristic": routing_enums_pb2.LocalSearchMetaheuristic.SIMULATED_ANNEALING,
         "time_limit_seconds": 60
     }
+    decimation = 1
 
     def __init__(self, fn):
         self.load(fn)
@@ -98,7 +99,8 @@ class ImageEpicycle:
         self.trace = trace(self.contours)
 
     def epidata(self):
-        self.sorted_trace = sort_trace(self.trace, **self.tsp_args)
+        tr = self.trace[:, ::self.decimation]
+        self.sorted_trace = sort_trace(tr, **self.tsp_args)
         self.coeffs, self.sorted_k = epidata(self.sorted_trace)
 
     def epicycle(self, N=None):
@@ -133,7 +135,7 @@ if __name__ == "__main__":
 
     # Contour settings
     t1ax = fig.add_axes((0.02, 0.3, 0.0225, 0.6))
-    t2ax = fig.add_axes((0.06, 0.3, 0.0225, 0.6))
+    t2ax = fig.add_axes((0.07, 0.3, 0.0225, 0.6))
     tkwargs = dict(valmin=0, valmax=255, orientation="vertical", valstep=1)
     t1slider = Slider(ax=t1ax, valinit=ie.canny_args[0], **tkwargs, label="t1")
     t2slider = Slider(ax=t2ax, valinit=ie.canny_args[1], **tkwargs, label="t2")
@@ -150,6 +152,11 @@ if __name__ == "__main__":
         print(ie.canny_args, ie.contour_args)
         ie.retrace()
         traceline.set_data(ie.trace[0], -ie.trace[1])
+        ax[1].set_title(
+            f"N0={ie.trace.shape[1]}\nN={ie.trace[:, ::ie.decimation].shape[1]}"
+        )
+        tr2 = ie.trace[:, ::ie.decimation]
+        trace2line.set_data(tr2[0], -tr2[1])
         fig.canvas.draw()
 
     def update_canny_args(val):
@@ -167,14 +174,34 @@ if __name__ == "__main__":
 
     # TSP settings
     radio4ax = fig.add_axes((0.5, 0.025, 0.45, 0.2))
+    tspax = fig.add_axes((0.63, 0.25, 0.15, 0.04))
+    Nax = fig.add_axes((0.6, 0.3, 0.2, 0.05))
+    Max = fig.add_axes((0.6, 0.35, 0.2, 0.05))
     radio4 = RadioButtons(
         radio4ax, (
             "AUTOMATIC", "GREEDY_DESCENT", "GUIDED_LOCAL_SEARCH",
             "SIMULATED_ANNEALING", "TABU_SEARCH", "GENERIC_TABU_SEARCH"
         )
     )
-    tspax = fig.add_axes((0.63, 0.25, 0.15, 0.04))
     tspbutton = Button(tspax, 'Solve TSP', hovercolor='0.975')
+    Nslider = Slider(
+        ax=Nax, valinit=1, valmin=1, valmax=100, valstep=1, label="N"
+    )
+    Mslider = Slider(
+        ax=Max, valinit=1, valmin=1, valmax=100, valstep=1, label="M"
+    )
+
+    def update_decimation(val):
+        ie.decimation = Nslider.val
+        update_contour()
+    Nslider.on_changed(update_decimation)
+
+    def update_epicycle(val):
+        if hasattr(ie, "sorted_trace"):
+            ec = ie.epicycle(Mslider.val)[0] + ie.trace.mean(1)[:, newaxis]
+            epiline.set_data(ec[0], -ec[1])
+            fig.canvas.draw()
+    Mslider.on_changed(update_epicycle)
 
     def update_lsmh(val):
         ie.tsp_args["local_search_metaheuristic"] = getattr(
@@ -182,16 +209,24 @@ if __name__ == "__main__":
         )
 
     def run_tsp(event):
+        print(ie.tsp_args)
         ie.epidata()
         outline.set_data(ie.sorted_trace[0], -ie.sorted_trace[1])
+        # https://stackoverflow.com/questions/13493340/matplotlib-updating-slider-widget-range
+        Mslider.valmax = ie.sorted_trace.shape[1]
+        Mslider.ax.set_xlim(Mslider.valmin, Mslider.valmax)
+        update_epicycle(None)
         fig.canvas.draw()
+
     radio4.on_clicked(update_lsmh)
     tspbutton.on_clicked(run_tsp)
 
     # Initial plotting
-    ax[0].imshow(ie.img)
-    traceline, = ax[1].plot(0, 0, ".")
-    outline, = ax[1].plot(0, 0, ",-")
+    ax[0].imshow(ie.img)  # TODO: handle different color orderings (jpg v png)
+    traceline, = ax[1].plot(0, 0, ",", c="tab:blue")
+    trace2line, = ax[1].plot(0, 0, ".", c="tab:orange")
+    outline, = ax[1].plot(0, 0, c="tab:orange")
+    epiline, = ax[1].plot(0, 0, c="tab:green", lw=5)
     update_contour()
 
     plt.show()
