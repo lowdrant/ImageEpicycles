@@ -8,7 +8,6 @@ from numpy import (argwhere, c_, cos, cumsum, exp, flip, imag, linspace,
                    newaxis, pi, real, sin)
 from ortools.constraint_solver import routing_enums_pb2
 
-# import matplotlib.animation as animation
 root = Path(__file__).resolve().parents[1]
 sys.path.append(str(root))
 from ImageEpicycle import ImageEpicycle
@@ -55,7 +54,7 @@ fig.tight_layout()
 
 N = ie.sorted_trace.shape[1]
 ofs = ie.trace.mean(1)
-frames = 100
+frames = 300
 
 Ws = [ie.epicycle(N=n)[1] for n in Narr]
 ks = [argwhere(abs(W) > 0.1).flatten() for W in Ws]
@@ -69,10 +68,8 @@ for (i, (k, W)) in enumerate(zip(ks, Ws)):
 
 
 def update(frame):
-
     n = int(linspace(0, N, frames)[frame])
     w = 2 * pi / N * n
-
     for (ln, k, W) in zip(lines, ks, Ws):
         d = cumsum(
             [0] + [W[i] * (cos(i * w) - 1j * sin(i * w)) for i in flip(k)]
@@ -82,9 +79,9 @@ def update(frame):
 
 
 ani = animation.FuncAnimation(
-    fig=fig, func=update, frames=frames, interval=40, repeat=True)
+    fig=fig, func=update, frames=frames, interval=50, repeat=True)
 
 path = root / "assets" / "demo.gif"
-ani.save(path, dpi=150, writer=animation.PillowWriter(fps=25))
+ani.save(path, dpi=150, writer=animation.PillowWriter(fps=20))
 
 # plt.show()
