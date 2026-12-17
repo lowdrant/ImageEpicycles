@@ -1,15 +1,28 @@
 # ImageEpicycles
-Generate epicycles that trace out image contours
+Generate epicycles that trace out images.
+
+Epicycles are one of [the oldest celestial motion models](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my scrolling feeds tracing Pokemon silhouettes circa 2026. This repository is my attempt to recreate those animations, in my own style, without the use of AI.
 
 ![til](./assets/demo.gif)
 
+## Getting Started
+
+> [!NOTE]
+> Under Construction
+
+Dependencies can be installed using `pip install -r requirements.txt` in the usual manner. Running `python3 ImageEpicycles.py <path_to_image>` will generate a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README. Example code for animating epicycles lives in [bin/demo.py](./bin/demo.py).
+
+![](assets/gui.png)
+
+
 ## Processing Pipeline
-The pipeline has three parts: image processing to extract the outline, sorting points in the outline to obtain a visually appealing trace, and extracting frequency information in the trace.
+
+The pipeline has three parts: image processing to extract the outline, sorting points in the outline to obtain a visually appealing trace, and generating the epicycle from the trace.
 
 ![](assets/pipeline.png)
 
 ### Contour Extraction (Image Processing)
-Contours provide the raw data that traces the image outline. OpenCV provides a straightforward process for obtaining the countours:
+Contours provide the raw data that traces the image outline. OpenCV provides a straightforward process for obtaining the contours:
 1. Convert the image to grayscale
 2. Run `canny` and `findCountours` to extract the edges as array(s) of points
 3. Concatenate the array(s) into one big array
@@ -23,13 +36,13 @@ In practice, OpenCV consistently produced a messy zig-zag that did not resemble 
 
 TODO: figure
 
-### Fourier Decomposition (Complex DFT)
+### Epicycle Generation (Complex DFT)
 
+Epicycles map angular phase (one dimension) to (x, y) coordinates (two dimensions), but the Fourier transform cannot change the dimension of the input data. We get around this by encoding the two-dimensional (x, y) coordinates as a one-dimensional complex signal `x + jy`. The complex DFT then gives the familiar frequency representation of a 1D signal (minus complex symmetry). From there, we can animate the frequency components that trace the outline, apply lossy compression, or both.
 
 ## References
-* https://www.geeksforgeeks.org/python/how-to-display-an-opencv-image-in-python-with-matplotlib/
-* https://docs.opencv.org/3.4.20/d4/d73/tutorial_py_contours_begin.html
+* https://docs.opencv.org/3.4.20/d3/d05/tutorial_py_table_of_contents_contours.html
 * https://en.wikipedia.org/wiki/Travelling_salesman_problem
 * https://developers.google.com/optimization/routing/tsp
-* https://www.geeksforgeeks.org/dsa/traveling-salesman-problem-using-branch-and-bound-2/
 * https://www.dynamicmath.xyz/fourier-epicycles/
+* https://books.google.com/books/about/Discrete_time_Signal_Processing.html?id=mYsoAQAAMAAJ
