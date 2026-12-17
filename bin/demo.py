@@ -1,3 +1,4 @@
+from ImageEpicycle import ImageEpicycle
 from pathlib import Path
 import sys
 import cv2
@@ -5,11 +6,10 @@ import matplotlib.pyplot as plt
 from ortools.constraint_solver import routing_enums_pb2
 import matplotlib.animation as animation
 from numpy import (newaxis, argwhere, cumsum, cos, sin, real, imag, pi,
-                   linspace, exp, c_)
+                   linspace, exp, c_, flip)
 # import matplotlib.animation as animation
 root = Path(__file__).resolve().parents[1]
 sys.path.append(str(root))
-from ImageEpicycle import ImageEpicycle
 
 # Generate Epicycle
 fn = root / "assets" / "kyogre.jpg"
@@ -31,6 +31,8 @@ except Exception as e:
 
 # Sanity Plotting
 
+Narr = [5, 50, 900]
+
 plt.figure(1).clf()
 fig, ax = plt.subplots(ncols=2, nrows=2, sharex="all", sharey="all", num=1)
 for a in ax.flatten():
@@ -38,7 +40,7 @@ for a in ax.flatten():
     a.set_aspect("equal")
 
 ax[0, 0].imshow(cv2.cvtColor(ie.img, cv2.COLOR_BGR2RGB))
-for (i, n) in enumerate([5, 50, 900]):
+for (i, n) in enumerate(Narr):
     ec = ie.epicycle(N=int(n))[0] + ie.trace.mean(1)[:, newaxis]
     a = ax.flatten()[i + 1]
     a.plot(ec[0], -ec[1])
@@ -48,24 +50,33 @@ fig.tight_layout()
 
 # Animate
 
-_, coeffs = ie.epicycle(N=5)
-frames = 40
-k = argwhere(abs(coeffs) > 0.1).flatten()
+N = ie.sorted_trace.shape[1]
 ofs = ie.trace.mean(1)
-arr = []
-N = len(coeffs)
-for n in range(0, N, 10):
-    w = 2 * pi / len(coeffs) * n
-    d = sum([coeffs[i] * (cos(i * w) - 1j * sin(i * w)) for i in k])
-    arr.append(d)
-pts = c_[real(arr), imag(arr)] / N + ie.trace.mean(1)[newaxis]
-ax[0, 1].plot(pts[:, 0], -pts[:, 1], ".")
+frames = 100
+
+Ws = [ie.epicycle(N=n)[1] for n in Narr]
+ks = [argwhere(abs(W) > 0.1).flatten() for W in Ws]
+
+lines = []
+for (i, (k, W)) in enumerate(zip(ks, Ws)):
+    d = cumsum([0] + W[k].tolist()) / N
+    a = ax.flatten()[i + 1]
+    lines.append(a.plot(real(d) + ofs[0], -imag(d) - ofs[1])[0])
 
 
-# def update(frame):
-# pass
+def update(frame):
+
+    n = int(linspace(0, N, frames)[frame])
+    w = 2 * pi / N * n
+
+    for (ln, k, W) in zip(lines, ks, Ws):
+        d = cumsum(
+            [0] + [W[i] * (cos(i * w) - 1j * sin(i * w)) for i in flip(k)]
+        ) / N
+        ln.set_xdata(real(d) + ofs[0])
+        ln.set_ydata(-imag(d) - ofs[1])
 
 
-# ani = animation.FuncAnimation(fig=fig, func=update, frames=frames, interval=1)
+ani = animation.FuncAnimation(fig=fig, func=update, frames=frames, interval=50)
 
 plt.show()
