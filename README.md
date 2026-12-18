@@ -1,20 +1,23 @@
 # ImageEpicycles
 Generate epicycles that trace out images.
 
-Epicycles are one of [the oldest models for celestial motion](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my feeds tracing Pokemon silhouettes circa 2026. This repository is my attempt to recreate those animations, in my own style, without the use of AI.
+Epicycles are one of [the oldest models for celestial motion](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my feed tracing Pokemon silhouettes circa 2026. This repository is my attempt to create tooling to reproduce those animations and more, in my own style, without the use of AI.
 
 ![til](./assets/demo.gif)
 
 ## Getting Started
 [`ImageEpicycle.py`](./ImageEpicycle.py) is the entrypoint for generating epicycles. It both exports the `ImageEpicycle` class and runs as a tuning GUI program. `pip install -r requirements.txt` will install its dependencies in the usual manner. 
 
-[assets/demo.py](./assets/demo.py) provides the code which generated the opening animation.
+[assets/demo.py](./assets/demo.py) provides code for generating the opening animation.
+
+> [!WARNING]
+> Attempting to process image traces with more than 10,000 points may cause Python to crash. `ImageEpicycle` provides a decimation and contour tuning interface to adjust the number of points in the initial image trace.
 
 ### GUI
 > [!NOTE]
 > Under Construction
 
- Running `python3 ImageEpicycle.py <path_to_image>` will bring up a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README.
+Running `python3 ImageEpicycle.py <path_to_image>` will bring up a GUI for tuning the epicycle generation process.GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README.
 
 ![](assets/gui.png)
 
@@ -32,29 +35,35 @@ ie.epidata()  # slow part of the pipeline
 
 ## Processing Pipeline
 
-The pipeline has three parts: image processing to extract the outline, sorting points in the outline to obtain a visually appealing trace, and generating the epicycle from the trace.
+We want to generate an epicycle that recognizably traces an image. The pipeline here proceeds in three parts: (1) extracing image contours, (2) sorting the points in the contours into a visually appealing order, and (3) generating the epicycle using the complex Discrete Fourier Transform (DFT).
 
 ![](assets/pipeline.png)
 
-### Contour Extraction (Image Processing)
-Contours provide the raw data that traces the image outline. OpenCV provides a straightforward process for obtaining the contours:
+### (1) Contour Extraction
+
+Epicycles are computed from paths provided in some flavor of `(x, y)` coordinates. The path which traces a picture, as on stencil paper, closely relates to contours in image processing. The boundaries between different parts of an image, such as text or spots on a leopard, usually have some sudden change in coloration or brightness. These boundaries are called edges, and organizing edges into groups of points is termed contour extraction. The points returned by contour extraction algorithms are exactly the points which will trace out an image.
+
+[OpenCV](https://docs.opencv.org) provides a straightforward means to extract image contours, leveraged here:
 1. Convert the image to grayscale
 2. Use `canny` to extract the edges
-3. Run `findCountours` to get pixel coordinates tracing the edges
-4. Concatenate the array(s) into one big array
+3. Run `findCountours` to get the pixel coordinates of the edges
+4. Concatenate the contour array(s) into single array tracing the image
 
 ![](assets/contours.png)
 
-### Outline Recovery (Sorting)
-Unfortunately, the OpenCV output is not guaranteed to produce a visually appealing trace. Imagine many evenly-spaced points arranged in a circle. If you were asked to draw a curve that connects all the dots, you would likely draw the original circle. However, drawing that circle requires semantic context unavailable to OpenCV. The OpenCV output could just as easily be a zig-zag nothing like the circle.
+### (2) Point Sorting
+Unfortunately, OpenCV generally produces a trace with many large jumps, as in the example above. Given points arranged in a circle, the human brain tends to trace the original circle. Contouring algorithms have no such compunction, and could easily produce a trace resembling a haystack.
 
 ![](assets/circle_zigzag.png)
 
-In practice, OpenCV consistently produced a messy zig-zag that did not resemble the desired outline. This not only prevented the outline from looking like the original image, it also introduced high-frequency content that complicated the fourier decomposition. To recover an outline that resembled the original image, I turned to solutions to the traveling salesman problem (TSP). These algorithms search for the shortest path connecting a set of points. Since multiple zig-zags are longer than one zag between two groups of points, TSP algorithms usually produced an outline more closely resembling the original image. TODO: discuss how this is a kind of sorting
+These large jumps introduce two problems for epicycle generation. First, the initial trace may be completely unrecognizable.  Secondly, the volume of large jumps introduces high-frequency information into the epicycle, requiring more high-frequency terms to reproduce the (poorly constructed) trace at the same level of fidelity. Both of these issues are directly related to the distance between consecutive points, and somewhat less directly to the overall distance traveled by the trace (the overall path distance). It stands to reason that minizing the overall path distance will ameliorate both problems. Fortunately, this minimization is well-studied in logistics.
 
-![](assets/trace_comparison.png)
+Finding the path (formally, Hamiltonian Cycle) that minimizes the overall path distance for a fixed set of points is known as the [Traveling Salesman (or Salesperson) Problem](https://en.wikipedia.org/wiki/Travelling_salesman_problem). This codebase uses [ORTools](https://developers.google.com/optimization) sort the trace using the TSP before computing epicycles. The even approximately solving TSP is famously computationaly expensive, and so this step makes up >90\% of the time spent in the pipeline. 
 
-### Epicycle Generation (Complex DFT)
+> [!WARNING]
+> Attempting to process image traces with more than 10,000 points may cause Python to crash. `ImageEpicycle` provides a decimation and contour tuning interface to adjust the number of points in the initial image trace.
+
+### (3) Epicycle Generation
 
 Epicycles map angular phase (one dimension) to (x, y) coordinates (two dimensions), but the Fourier transform cannot change the dimension of the input data. We get around this by encoding the two-dimensional (x, y) coordinates as a one-dimensional complex signal `x + jy`. The complex DFT then gives the familiar frequency representation of a 1D signal (minus complex symmetry). From there, we can animate the frequency components that trace the outline, apply lossy compression, or both.
 
