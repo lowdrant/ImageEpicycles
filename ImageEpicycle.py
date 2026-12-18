@@ -5,7 +5,8 @@
     Provides a GUI for tuning metaparameters when run as a script.
 """
 import cv2 as cv
-from numpy import c_, concatenate, imag, newaxis, real, zeros_like
+from numpy import (c_, concatenate, cos, cumsum, dstack, imag, linspace,
+                   newaxis, pi, real, repeat, sin, stack, zeros_like)
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from scipy.fft import fft, fftfreq, fftshift, ifft
 from scipy.spatial.distance import pdist, squareform
@@ -112,12 +113,39 @@ class ImageEpicycle:
     def epicycle(self, N=None):
         if N is None:
             N = len(self.sorted_k) + 1  # default to get everything
-        c = zeros_like(self.coeffs)
+        c = zeros_like(self.coeffs)  # preserve array size
         idxs = self.sorted_k[:N]
         c[idxs] = self.coeffs[idxs]
-        t2 = ifft(c)
-        return c_[real(t2), imag(t2)].T, c
+        t2 = ifft(c)  # TODO: re-center line up with self.trace?
+        return c_[real(t2), imag(t2)].T, c, idxs
 
+    def animdata(self, M, frames):
+        "Generate line data of M-term epicycle animation for frames frames"
+        _, W, k = self.epicycle(N=M)
+        N = len(W)
+        ns = linspace(0, N, frames).astype(int)
+
+        # line data
+        arr = []
+        for i in range(frames):
+            w = 2 * pi / N * ns[i]
+            arr.append(cumsum(
+                [0] + [W[i] * (cos(i * w) - 1j * sin(i * w)) for i in k]
+            ))
+        arr2 = c_[arr] / N
+        line_pts = dstack((real(arr2), imag(arr2))).transpose(0, 2, 1)
+
+        # circle data
+        # TODO: align circ arr moreso with how it would be plotted
+        th = linspace(0, 2*pi)
+        r = stack([abs(W[ki]) / N for ki in k])[:, newaxis, newaxis]
+        c = stack((cos(th), sin(th))) * r
+        c2 = repeat(c[newaxis], 100, axis=0).transpose(0, 2, 1, 3)
+        circ_pts = line_pts[..., :-1, newaxis] + c2
+
+        return line_pts, circ_pts
+
+    # TODO: animation generating method
 
 if __name__ == "__main__":
     from argparse import ArgumentParser
