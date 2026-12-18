@@ -1,16 +1,20 @@
 # ImageEpicycles
 Generate epicycles that trace out images.
 
-Epicycles are one of [the oldest celestial motion models](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my scrolling feeds tracing Pokemon silhouettes circa 2026. This repository is my attempt to recreate those animations, in my own style, without the use of AI.
+Epicycles are one of [the oldest models for celestial motion](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my feeds tracing Pokemon silhouettes circa 2026. This repository is my attempt to recreate those animations, in my own style, without the use of AI.
 
 ![til](./assets/demo.gif)
 
 ## Getting Started
+`pip install -r requirements.txt` installs dependencies in the usual manner. [`ImageEpicycle.py`](./ImageEpicycles.py) provides the `ImageEpicycle` class for generating and analyzing epicycles from image files. Running it as a script will pop up a tuning GUI for the epicycle pipeline. 
 
+[`assets/`](./assets/) contains the files and scripts used for the figures in this README.
+
+### GUI
 > [!NOTE]
 > Under Construction
 
-Dependencies can be installed using `pip install -r requirements.txt` in the usual manner. Running `python3 ImageEpicycles.py <path_to_image>` will generate a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README. Example code for animating epicycles lives in [bin/demo.py](./bin/demo.py).
+ Running `python3 ImageEpicycle.py <path_to_image>` will bring up a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README. Example code for animating epicycles lives in [bin/demo.py](./bin/demo.py).
 
 ![](assets/gui.png)
 
