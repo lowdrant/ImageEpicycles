@@ -9,7 +9,10 @@ root = Path(__file__).resolve().parents[1]
 sys.path.append(str(root))
 from ImageEpicycle import ImageEpicycle
 
+color = "#742c85"
+mpl.rcParams["text.color"] = color
 fn = root / "assets" / "test.png"
+
 try:
     assert type(ie) == ImageEpicycle
     print("using cached data")
@@ -21,13 +24,11 @@ except Exception:
 
 figure(1).clf()
 f, ax = subplots(ncols=4, num=1, sharex="all", sharey="all")
-color = "#742c85"
-mpl.rcParams["text.color"] = color
 
 ax[0].set_title("Image")
-ax[1].set_title("Contours")
-ax[2].set_title("Outline")
-ax[3].set_title("Fourier")
+ax[1].set_title("(1) Contouring")
+ax[2].set_title("(2) Sorting")
+ax[3].set_title("(3) DFT")
 for a in ax:
     a.set_aspect("equal")
     a.axis("off")
