@@ -6,18 +6,29 @@ Epicycles are one of [the oldest models for celestial motion](https://en.wikiped
 ![til](./assets/demo.gif)
 
 ## Getting Started
-`pip install -r requirements.txt` installs dependencies in the usual manner. [`ImageEpicycle.py`](./ImageEpicycles.py) provides the `ImageEpicycle` class for generating and analyzing epicycles from image files. Running it as a script will pop up a tuning GUI for the epicycle pipeline. 
+[`ImageEpicycle.py`](./ImageEpicycle.py) is the entrypoint for generating epicycles. It both exports the `ImageEpicycle` class and runs as a tuning GUI program. `pip install -r requirements.txt` will install its dependencies in the usual manner. 
 
-[`assets/`](./assets/) contains the files and scripts used for the figures in this README.
+[assets/demo.py](./assets/demo.py) provides the code which generated the opening animation.
 
 ### GUI
 > [!NOTE]
 > Under Construction
 
- Running `python3 ImageEpicycle.py <path_to_image>` will bring up a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README. Example code for animating epicycles lives in [bin/demo.py](./bin/demo.py).
+ Running `python3 ImageEpicycle.py <path_to_image>` will bring up a GUI for tuning the epicycle generation process. GUI-based epicycle generation features are still under construction, but it helped find the parameters used in the animation at start of this README.
 
 ![](assets/gui.png)
 
+### ImageEpicycle Class
+
+
+```
+from ImageEpicycle import ImageEpicycle
+
+ie = ImageEpicycle("./assests/test.png")
+# TODO: add parameter setters and demo them here
+ie.retrace()  # fast part of the pipeline
+ie.epidata()  # slow part of the pipeline
+```
 
 ## Processing Pipeline
 
