@@ -39,8 +39,11 @@ The pipeline has three parts: image processing to extract the outline, sorting p
 ### Contour Extraction (Image Processing)
 Contours provide the raw data that traces the image outline. OpenCV provides a straightforward process for obtaining the contours:
 1. Convert the image to grayscale
-2. Run `canny` and `findCountours` to extract the edges as array(s) of points
-3. Concatenate the array(s) into one big array
+2. Use `canny` to extract the edges
+3. Run `findCountours` to get pixel coordinates tracing the edges
+4. Concatenate the array(s) into one big array
+
+![](assets/contours.png)
 
 ### Outline Recovery (Sorting)
 Unfortunately, the OpenCV output is not guaranteed to produce a visually appealing trace. Imagine many evenly-spaced points arranged in a circle. If you were asked to draw a curve that connects all the dots, you would likely draw the original circle. However, drawing that circle requires semantic context unavailable to OpenCV. The OpenCV output could just as easily be a zig-zag nothing like the circle.
@@ -49,7 +52,7 @@ Unfortunately, the OpenCV output is not guaranteed to produce a visually appeali
 
 In practice, OpenCV consistently produced a messy zig-zag that did not resemble the desired outline. This not only prevented the outline from looking like the original image, it also introduced high-frequency content that complicated the fourier decomposition. To recover an outline that resembled the original image, I turned to solutions to the traveling salesman problem (TSP). These algorithms search for the shortest path connecting a set of points. Since multiple zig-zags are longer than one zag between two groups of points, TSP algorithms usually produced an outline more closely resembling the original image. TODO: discuss how this is a kind of sorting
 
-TODO: figure
+![](assets/trace_comparison.png)
 
 ### Epicycle Generation (Complex DFT)
 
