@@ -5,7 +5,7 @@
     Provides a GUI for tuning metaparameters when run as a script.
 """
 import cv2 as cv
-from numpy import (c_, concatenate, cos, cumsum, dstack, imag, linspace,
+from numpy import (c_, concatenate, cos, cumsum, dstack, flip, imag, linspace,
                    newaxis, pi, real, repeat, sin, stack, zeros_like)
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from scipy.fft import fft, fftfreq, fftshift, ifft
@@ -145,19 +145,29 @@ class ImageEpicycle:
 
         return line_pts, circ_pts
 
-    def animfun(self, ax, N, frames, img_align=False):
+    def animfun(self, ax, N, frames, img_align=False, include_trace=False):
         """
             Return the animating function for matplotlib animations, e.g.,
             `ani = matplotlib.animation.FuncAnimation(func=ie.animfun(...), ...)`.
 
             `img_align` aligns the animation with the image for demonstration
+
+
+            TODO: desired interface flags:
+                1. center over trace
+                2. align with image (flip y axis)
+                3. have follow-along revealed trace
+                4. (?) plot solid, non-animated trace over the circles?
+                5. line colors and kwargs?
         """
 
-        ofs = self.sorted_trace.mean(
-            1)[newaxis, :, newaxis]  # match trace center
+        ofs = self.sorted_trace.mean(1)[newaxis, :, newaxis]  # center w/trace
+        trace = self.epicycle(N=N)[0] + ofs.flatten()[:, newaxis]
         scalar = c_[1]
         if img_align:
             scalar = c_[1, -1][..., newaxis]  # match image axes
+            trace = flip(trace, 1)  # TODO: does this work when unaligned?
+            trace[1] *= -1
 
         line_pts, circ_pts = self.animdata(N, frames)
         line_pts += ofs
@@ -171,11 +181,18 @@ class ImageEpicycle:
         circs = []
         for j in range(N):
             circs.append(ax.plot(*circ_pts[0, :, j], color="red")[0])
+        traceline = ax.plot(*trace, c="tab:blue")[0]  # plot trace over circles
+        ptr = ax.plot(*line_pts[0, :, -1], "ks")[0]
+
+        Ns = linspace(0, trace.shape[1], frames).astype(int)
 
         def update(frame):
             line.set_data(*line_pts[frame])
             for (i, c) in enumerate(circs):
                 c.set_data(*circ_pts[frame, :, i])
+            n = Ns[frame]
+            traceline.set_data(*trace[:, :n])
+            ptr.set_data(*line_pts[frame, :, newaxis, -1])
 
         return update
 

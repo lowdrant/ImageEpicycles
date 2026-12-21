@@ -33,7 +33,6 @@ except Exception as e:
     ie.retrace()
     ie.epidata()
 
-
 # Animation
 
 plt.figure(1).clf()
@@ -47,10 +46,10 @@ ax[0, 0].imshow(cv2.cvtColor(ie.img, cv2.COLOR_BGR2RGB))
 updates = []
 for (i, n) in enumerate(Narr):
     a = ax.flatten()[i + 1]
-    updates.append(ie.animfun(a, n, frames, img_align=True))
     a.set_title(f"N={n}")
-    ec = ie.epicycle(N=int(n))[0] + ie.trace.mean(1)[:, newaxis]  # match image
-    a.plot(ec[0], -ec[1])  # plot traces on top of animation
+    # ec = ie.epicycle(N=int(n))[0] + ie.trace.mean(1)[:, newaxis]  # match image
+    # a.plot(ec[0], -ec[1], "k", ls="dotted", alpha=0.5)
+    updates.append(ie.animfun(a, n, frames, img_align=True))
 
 
 def update(frame):
