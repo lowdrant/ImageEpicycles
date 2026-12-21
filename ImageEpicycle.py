@@ -145,7 +145,40 @@ class ImageEpicycle:
 
         return line_pts, circ_pts
 
-    # TODO: animation generating method
+    def animfun(self, ax, N, frames, img_align=False):
+        """
+            Return the animating function for matplotlib animations, e.g.,
+            `ani = matplotlib.animation.FuncAnimation(func=ie.animfun(...), ...)`.
+
+            `img_align` aligns the animation with the image for demonstration
+        """
+
+        ofs = self.sorted_trace.mean(
+            1)[newaxis, :, newaxis]  # match trace center
+        scalar = c_[1]
+        if img_align:
+            scalar = c_[1, -1][..., newaxis]  # match image axes
+
+        line_pts, circ_pts = self.animdata(N, frames)
+        line_pts += ofs
+        line_pts *= scalar
+        circ_pts += ofs[..., newaxis]
+        circ_pts *= scalar[..., newaxis]
+
+        # plot initial data
+        # TODO: how to scale axes so that all parts of the animation are clear?
+        line = ax.plot(*line_pts[0][0], color="red")[0]
+        circs = []
+        for j in range(N):
+            circs.append(ax.plot(*circ_pts[0, :, j], color="red")[0])
+
+        def update(frame):
+            line.set_data(*line_pts[frame])
+            for (i, c) in enumerate(circs):
+                c.set_data(*circ_pts[frame, :, i])
+
+        return update
+
 
 if __name__ == "__main__":
     from argparse import ArgumentParser

@@ -34,7 +34,7 @@ except Exception as e:
     ie.epidata()
 
 
-# Plot boilderplate
+# Animation
 
 plt.figure(1).clf()
 fig, ax = plt.subplots(ncols=2, nrows=2, sharex="all", sharey="all", num=1)
@@ -42,48 +42,20 @@ for a in ax.flatten():
     a.axis("off")
     a.set_aspect("equal")
 
-# Animation setup
-# TODO: preplot all frames to get axis bounds?
-
-ofs = ie.sorted_trace.mean(1)[newaxis, :, newaxis]  # match trace center
-scalar = c_[1, -1][..., newaxis]  # match image axes
-arr, carr = [], []
-lines, circs = [], []
-for (i, M) in enumerate(Narr):
-    a = ax.flatten()[i + 1]
-    line_pts, circ_pts = ie.animdata(M, frames)
-    
-    line_pts += ofs
-    line_pts *= scalar
-    arr.append(line_pts)
-    lines.append(a.plot(*arr[i][0], color="red")[0])
-
-    circ_pts += ofs[..., newaxis]
-    circ_pts *= scalar[..., newaxis]
-    carr.append(circ_pts)
-    subcircs = []
-    for j in range(carr[i].shape[-2]):
-        subcircs.append(a.plot(*carr[i][0, :, j, ...], color="red")[0])
-    circs.append(subcircs)
-
-# Plot traces on top of animation
-
 ax[0, 0].imshow(cv2.cvtColor(ie.img, cv2.COLOR_BGR2RGB))
+
+updates = []
 for (i, n) in enumerate(Narr):
     a = ax.flatten()[i + 1]
+    updates.append(ie.animfun(a, n, frames, img_align=True))
     a.set_title(f"N={n}")
     ec = ie.epicycle(N=int(n))[0] + ie.trace.mean(1)[:, newaxis]  # match image
-    a.plot(ec[0], -ec[1])
+    a.plot(ec[0], -ec[1])  # plot traces on top of animation
 
-
-# Animate
 
 def update(frame):
-    for (i, ln) in enumerate(lines):
-        ln.set_data(*arr[i][frame])
-    for (i, c) in enumerate(circs):
-        for (j, sc) in enumerate(c):
-            sc.set_data(*carr[i][frame, :, j])
+    for fun in updates:
+        fun(frame)
 
 
 ani = animation.FuncAnimation(
@@ -91,6 +63,6 @@ ani = animation.FuncAnimation(
 )
 
 path = root / "assets" / "demo.gif"
-ani.save(path, dpi=150, writer=animation.PillowWriter(fps=20))
+# ani.save(path, dpi=150, writer=animation.PillowWriter(fps=20))
 
 plt.show()
