@@ -97,11 +97,11 @@ class ImageEpicycle:
         # self.epidata()
 
     def load(self, fn):
-        self.img = cv.imread(fn)
-        # TODO: convert to correct color order
+        self.img = cv.cvtColor(
+            cv.imread(fn, cv.IMREAD_COLOR), cv.COLOR_BGR2RGB)
 
     def retrace(self):
-        self.gray = cv.cvtColor(self.img, cv.COLOR_BGR2GRAY)
+        self.gray = cv.cvtColor(self.img, cv.COLOR_RGB2GRAY)
         self.edges, self.contours, self.hierarchy = contour(
             self.gray, self.canny_args, self.contour_args
         )
