@@ -121,13 +121,15 @@ class ImageEpicycle:
         t2 = ifft(c)  # TODO: re-center line up with self.trace?
         return c_[real(t2), imag(t2)].T, c, idxs
 
-    def animdata(self, M, frames):
+    def animdata(self, nterms, frames, img_align=False):
         "Generate line data of M-term epicycle animation for frames frames"
-        _, W, k = self.epicycle(N=M)
+        trc, W, k = self.epicycle(N=nterms)
         N = len(W)
         ns = linspace(0, N, frames).astype(int)
 
-        # line data
+        # TODO: would combining the line and circle into one position series
+        # make animation faster?
+        # line data - idft
         arr = []
         for i in range(frames):
             w = 2 * pi / N * ns[i]
@@ -137,15 +139,27 @@ class ImageEpicycle:
         arr2 = c_[arr] / N
         line_pts = dstack((real(arr2), imag(arr2))).transpose(0, 2, 1)
 
-        # circle data
-        # TODO: align circ arr moreso with how it would be plotted
-        th = linspace(0, 2*pi)
+        # circle data - represent dft terms as circles
+        th = linspace(0, 2*pi)  # TODO: shrink the points per circle?
         r = stack([abs(W[ki]) / N for ki in k])[:, newaxis, newaxis]
         c = stack((cos(th), sin(th))) * r
-        c2 = repeat(c[newaxis], 100, axis=0).transpose(0, 2, 1, 3)
+        c2 = repeat(c[newaxis], frames, axis=0).transpose(0, 2, 1, 3)
         circ_pts = line_pts[..., :-1, newaxis] + c2
 
-        return line_pts, circ_pts
+        # align it
+        # TODO: include as part of anim data
+        ofs = self.sorted_trace.mean(1)
+        trace = trc + ofs[:, newaxis]
+        trace = flip(trace, 1)  # for some reason we are tracing out backwards
+
+        line_pts += ofs[newaxis, :, newaxis]
+        circ_pts += ofs[newaxis, :, newaxis, newaxis]
+        if img_align:
+            line_pts[:, 1] *= -1
+            circ_pts[:, 1] *= -1
+            trace[1] *= -1
+
+        return line_pts, circ_pts, trace
 
     def animfun(self, ax, N, frames, img_align=False, include_trace=False,
                 circkwargs={}, tracekwargs={}, linekwargs={}, ptrkwargs={}):
@@ -162,41 +176,30 @@ class ImageEpicycle:
                 3. have follow-along revealed trace
                 4. (?) plot solid, non-animated trace over the circles?
                 5. line colors and kwargs?
+
+            TODO: return data as one line?
         """
-
-        ofs = self.sorted_trace.mean(1)[newaxis, :, newaxis]  # center w/trace
-        trace = self.epicycle(N=N)[0] + ofs.flatten()[:, newaxis]
-        scalar = c_[1]
-        if img_align:
-            scalar = c_[1, -1][..., newaxis]  # match image axes
-            trace = flip(trace, 1)  # TODO: does this work when unaligned?
-            trace[1] *= -1
-
-        line_pts, circ_pts = self.animdata(N, frames)
-        line_pts += ofs
-        line_pts *= scalar
-        circ_pts += ofs[..., newaxis]
-        circ_pts *= scalar[..., newaxis]
+        line_pts, circ_pts, trace = self.animdata(
+            N, frames, img_align=img_align)
 
         # plot initial data
-        # TODO: how to scale axes so that all parts of the animation are clear?
         # TODO: implement include_trace
+        # TODO: how to scale axes so that all parts of the animation are clear?
         line = ax.plot(*line_pts[0][0], **linekwargs)[0]
         circs = []
         for j in range(N):
             circs.append(ax.plot(*circ_pts[0, :, j], **circkwargs)[0])
-        # plot trace over circles
         traceline = ax.plot(*trace, **tracekwargs)[0]
         ptr = ax.plot(*line_pts[0, :, -1], **ptrkwargs)[0]
 
+        # TODO: implement Ns[frame] using an explicit equation
         Ns = linspace(0, trace.shape[1], frames).astype(int)
 
         def update(frame):
             line.set_data(*line_pts[frame])
             for (i, c) in enumerate(circs):
                 c.set_data(*circ_pts[frame, :, i])
-            n = Ns[frame]
-            traceline.set_data(*trace[:, :n])
+            traceline.set_data(*trace[:, :Ns[frame]])
             ptr.set_data(*line_pts[frame, :, newaxis, -1])
 
         return update
