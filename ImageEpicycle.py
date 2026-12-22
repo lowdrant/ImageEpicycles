@@ -90,13 +90,15 @@ class ImageEpicycle:
     }
     decimation = 1
 
-    def __init__(self, fn):
-        self.load(fn)
-        self.retrace()
+    def __init__(self, fn=None):
+        if fn is not None:
+            self.load(fn)
+            self.retrace()
         # self.epidata()
 
     def load(self, fn):
         self.img = cv.imread(fn)
+        # TODO: convert to correct color order
 
     def retrace(self):
         self.gray = cv.cvtColor(self.img, cv.COLOR_BGR2GRAY)
@@ -145,7 +147,8 @@ class ImageEpicycle:
 
         return line_pts, circ_pts
 
-    def animfun(self, ax, N, frames, img_align=False, include_trace=False):
+    def animfun(self, ax, N, frames, img_align=False, include_trace=False,
+                circkwargs={}, tracekwargs={}, linekwargs={}, ptrkwargs={}):
         """
             Return the animating function for matplotlib animations, e.g.,
             `ani = matplotlib.animation.FuncAnimation(func=ie.animfun(...), ...)`.
@@ -177,12 +180,14 @@ class ImageEpicycle:
 
         # plot initial data
         # TODO: how to scale axes so that all parts of the animation are clear?
-        line = ax.plot(*line_pts[0][0], color="red")[0]
+        # TODO: implement include_trace
+        line = ax.plot(*line_pts[0][0], **linekwargs)[0]
         circs = []
         for j in range(N):
-            circs.append(ax.plot(*circ_pts[0, :, j], color="red")[0])
-        traceline = ax.plot(*trace, c="tab:blue")[0]  # plot trace over circles
-        ptr = ax.plot(*line_pts[0, :, -1], "ks")[0]
+            circs.append(ax.plot(*circ_pts[0, :, j], **circkwargs)[0])
+        # plot trace over circles
+        traceline = ax.plot(*trace, **tracekwargs)[0]
+        ptr = ax.plot(*line_pts[0, :, -1], **ptrkwargs)[0]
 
         Ns = linspace(0, trace.shape[1], frames).astype(int)
 
@@ -198,119 +203,179 @@ class ImageEpicycle:
 
 
 if __name__ == "__main__":
-    from argparse import ArgumentParser
+    from tkinter.filedialog import askopenfilename, asksaveasfilename
 
     import matplotlib.pyplot as plt
+    from matplotlib.backend_bases import key_press_handler
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.widgets import Button, RadioButtons, Slider
 
-    parser = ArgumentParser()
-    parser.add_argument("fn", type=str)
-    args = parser.parse_args()
+    """
+    Global Variables
 
-    # TODO: require that file exist
-    ie = ImageEpicycle(args.fn)
+    image epicycle object
+    axes for plotting 
+    data in those axes
+    """
 
-    plt.figure(1).clf()
-    fig, ax = plt.subplots(ncols=2, num=1, sharex="all", sharey="all")
-    for a in ax.flatten():
-        a.axis("off")
-        a.set_aspect("equal")
-    fig.subplots_adjust(left=0.1, bottom=0.3)
+    class MyInterface:
+        """
+            Convenience class to avoid routing a bunch of global variables
+            TODO: tidyup placement
+            TODO: gray out buttons and sliders when not available
+            TODO: tsp allowed runtime args 
+            TODO: warning/error pop ups
+            TODO: start/stop animation
+        """
 
-    # Contour settings
-    t1ax = fig.add_axes((0.02, 0.3, 0.0225, 0.6))
-    t2ax = fig.add_axes((0.07, 0.3, 0.0225, 0.6))
-    tkwargs = dict(valmin=0, valmax=255, orientation="vertical", valstep=1)
-    t1slider = Slider(ax=t1ax, valinit=ie.canny_args[0], **tkwargs, label="t1")
-    t2slider = Slider(ax=t2ax, valinit=ie.canny_args[1], **tkwargs, label="t2")
+        def __init__(self):
+            self.fig = plt.figure()
+            self.fig.set_figwidth(10)
+            self.ie = ImageEpicycle()
+            self._arrange_axes()
+            self._setup_widgets()
+            self._preplot()
 
-    radioax = fig.add_axes((0.02, 0.025, 0.45, 0.2))
-    radio3 = RadioButtons(
-        radioax, (
-            "CHAIN_APPROX_NONE", "CHAIN_APPROX_SIMPLE",
-            "CHAIN_APPROX_TC89_L1", "CHAIN_APPROX_TC89_KCOS"
-        )
-    )
+        def show(self):
+            plt.show()  # TODO: is this the way?
 
-    def update_contour():
-        print(ie.canny_args, ie.contour_args)
-        ie.retrace()
-        traceline.set_data(ie.trace[0], -ie.trace[1])
-        ax[1].set_title(
-            f"N0={ie.trace.shape[1]}\nN={ie.trace[:, ::ie.decimation].shape[1]}"
-        )
-        tr2 = ie.trace[:, ::ie.decimation]
-        trace2line.set_data(tr2[0], -tr2[1])
-        fig.canvas.draw()
+        def _arrange_axes(self):
 
-    def update_canny_args(val):
-        ie.canny_args = (t1slider.val, t2slider.val)
-        update_contour()
+            # plots
+            self.ax_img = self.fig.add_subplot(131)
+            self.ax_trace = self.fig.add_subplot(132)
+            self.ax_anim = self.fig.add_subplot(133)
+            for (i, ax) in enumerate(self.fig.axes):
+                # ax.axis("off")
+                ax.set_aspect("equal")
+                if i > 0:
+                    ax.sharex(self.ax_img)
+                    ax.sharey(self.ax_img)
 
-    def update_contour_args(val):
-        ie.contour_args = (ie.contour_args[0], getattr(cv, val))
-        ie.retrace()
-        update_contour()
+            # widgets
+            y = 0.8
+            self.ax_btn_load = self.fig.add_axes((0.15, y, 0.16, 0.04))
+            self.ax_btn_tsp = self.fig.add_axes((0.5-0.08, y, 0.16, 0.04))
+            self.ax_btn_save = self.fig.add_axes((0.7, y, 0.16, 0.04))
 
-    radio3.on_clicked(update_contour_args)
-    t1slider.on_changed(update_canny_args)
-    t2slider.on_changed(update_canny_args)
+            self.ax_contour_radio = self.fig.add_axes((0.02, 0.025, 0.3, 0.2))
+            self.ax_lsmh_radio = self.fig.add_axes((0.34, 0.025, 0.3, 0.2))
 
-    # TSP settings
-    radio4ax = fig.add_axes((0.5, 0.025, 0.45, 0.2))
-    tspax = fig.add_axes((0.63, 0.25, 0.15, 0.04))
-    Nax = fig.add_axes((0.6, 0.3, 0.2, 0.05))
-    Max = fig.add_axes((0.6, 0.35, 0.2, 0.05))
-    radio4 = RadioButtons(
-        radio4ax, (
-            "AUTOMATIC", "GREEDY_DESCENT", "GUIDED_LOCAL_SEARCH",
-            "SIMULATED_ANNEALING", "TABU_SEARCH", "GENERIC_TABU_SEARCH"
-        )
-    )
-    tspbutton = Button(tspax, 'Solve TSP', hovercolor='0.975')
-    Nslider = Slider(
-        ax=Nax, valinit=1, valmin=1, valmax=100, valstep=1, label="N"
-    )
-    Mslider = Slider(
-        ax=Max, valinit=1, valmin=1, valmax=100, valstep=1, label="M"
-    )
+            self.ax_thresh1 = self.fig.add_axes((0.7, 0.15, 0.2, 0.0225))
+            self.ax_thresh2 = self.fig.add_axes((0.7, 0.05, 0.2, 0.0225))
+            # self.ax_decimation = self.fig.add_axes((0.12, 0.3, 0.0225, 0.6))
+            self.ax_terms = self.fig.add_axes((0.92, 0.3, 0.0225, 0.4))
 
-    def update_decimation(val):
-        ie.decimation = Nslider.val
-        update_contour()
-    Nslider.on_changed(update_decimation)
+        def _setup_widgets(self):
 
-    def update_epicycle(val):
-        if hasattr(ie, "sorted_trace"):
-            ec = ie.epicycle(Mslider.val)[0] + ie.trace.mean(1)[:, newaxis]
-            epiline.set_data(ec[0], -ec[1])
-            fig.canvas.draw()
-    Mslider.on_changed(update_epicycle)
+            # action buttons
+            self.btn_load = Button(self.ax_btn_load, "Load Image")
+            self.btn_load.on_clicked(self._load_image)
 
-    def update_lsmh(val):
-        ie.tsp_args["local_search_metaheuristic"] = getattr(
-            routing_enums_pb2.LocalSearchMetaheuristic, val
-        )
+            self.btn_save = Button(self.ax_btn_save, "Save Animation")
+            self.btn_save.on_clicked(self._save_animation)
 
-    def run_tsp(event):
-        print(ie.tsp_args)
-        ie.epidata()
-        outline.set_data(ie.sorted_trace[0], -ie.sorted_trace[1])
-        # https://stackoverflow.com/questions/13493340/matplotlib-updating-slider-widget-range
-        Mslider.valmax = ie.sorted_trace.shape[1]
-        Mslider.ax.set_xlim(Mslider.valmin, Mslider.valmax)
-        update_epicycle(None)
-        fig.canvas.draw()
+            self.btn_tsp = Button(self.ax_btn_tsp, "Solve TSP")
+            self.btn_tsp.on_clicked(self._solve_tsp)
 
-    radio4.on_clicked(update_lsmh)
-    tspbutton.on_clicked(run_tsp)
+            # contour configuration
+            tkwargs = dict(valmin=0, valmax=255,
+                           orientation="horizontal", valstep=1)
+            self.t1slider = Slider(
+                ax=self.ax_thresh1, **tkwargs, label="t1", valinit=self.ie.canny_args[0])
+            self.t2slider = Slider(
+                ax=self.ax_thresh2, **tkwargs, label="t2", valinit=self.ie.canny_args[1])
+            self.t1slider.on_changed(self._update_canny_args)
+            self.t2slider.on_changed(self._update_canny_args)
 
-    # Initial plotting
-    ax[0].imshow(ie.img)  # TODO: handle different color orderings (jpg v png)
-    traceline, = ax[1].plot(0, 0, ",", c="tab:blue")
-    trace2line, = ax[1].plot(0, 0, ".", c="tab:orange")
-    outline, = ax[1].plot(0, 0, c="tab:orange")
-    epiline, = ax[1].plot(0, 0, c="tab:green", lw=3)
-    update_contour()
+            self.contour_radio = RadioButtons(self.ax_contour_radio, (
+                "CHAIN_APPROX_NONE", "CHAIN_APPROX_SIMPLE",
+                "CHAIN_APPROX_TC89_L1", "CHAIN_APPROX_TC89_KCOS"
+            ))
+            self.contour_radio.on_clicked(self._update_contour_args)
 
-    plt.show()
+            # TSP configuration
+            # self.slider_decimation = Slider(
+            #     ax=self.ax_decimation, valinit=1, valmin=1, valmax=100, valstep=1,
+            #     label="decimation"
+            # )  # TODO: update values dynamically
+            # self.slider_decimation.on_changed(self._update_decimation)
+
+            self.lsmh_radio = RadioButtons(self.ax_lsmh_radio, (
+                "AUTOMATIC", "GREEDY_DESCENT", "GUIDED_LOCAL_SEARCH",
+                "SIMULATED_ANNEALING", "TABU_SEARCH", "GENERIC_TABU_SEARCH"
+            ))
+            self.lsmh_radio.on_clicked(self._update_lsmh)
+
+            # Epicycle configuration
+            self.slider_terms = Slider(
+                ax=self.ax_terms, valinit=1, valmin=1, valmax=100, valstep=1,
+                label="terms", orientation="vertical"
+            )  # TODO: update values dynamically
+            self.slider_terms.on_changed(self._replot_epicycle)
+
+        def _preplot(self):
+            self.line_trace = self.ax_trace.plot(
+                [], [], ",", color="tab:blue")[0]
+            self.line_tsp = self.ax_trace.plot(
+                [], [], ".", color="tab:orange")[0]
+            # TODO: animation preplot
+            self.line_epicycle = self.ax_anim.plot([], [], "k", ls="dotted")[0]
+
+        def _update_canny_args(self, val):
+            self.ie.canny_args = (self.t1slider.val, self.t2slider.val)
+            self._replot_traces()
+
+        def _update_contour_args(self, val):
+            self.ie.contour_args = (self.ie.contour_args[0], getattr(cv, val))
+            self._replot_traces()
+
+        def _replot_traces(self):
+            if hasattr(self.ie, "img"):
+                self.ie.retrace()
+                self.line_trace.set_data(self.ie.trace[0], -self.ie.trace[1])
+                self.ax_trace.set_title(f"N={self.ie.trace.shape[1]}")
+                self.fig.canvas.draw()
+
+        def _replot_epicycle(self, val=None):
+            if hasattr(self.ie, "trace"):
+                ofs = self.ie.trace.mean(1)[:, newaxis]
+                print(self.slider_terms.val)
+                ec = self.ie.epicycle(N=int(self.slider_terms.val))[0] + ofs
+                print(ec.shape)
+                self.line_epicycle.set_data(ec[0], -ec[1])
+                self.fig.canvas.draw()
+
+        def _update_decimation(self, val):
+            pass  # TODO
+
+        def _update_lsmh(self, val):
+            self.ie.tsp_args["local_search_metaheuristic"] = getattr(
+                routing_enums_pb2.LocalSearchMetaheuristic, val
+            )
+
+        def _load_image(self, val):
+            fn = askopenfilename()  # TODO: restrict extension types
+            if type(fn) is str:
+                self.ie.load(fn)
+                # TODO: is this enough to refresh?
+                self.ax_img.imshow(self.ie.img)
+                self._replot_traces()
+
+        def _solve_tsp(self, val):
+            # TODO: loading/waiting popup
+            # TODO: reject trace with too many points
+            self.ie.epidata()
+            sldr = self.slider_terms
+            sldr.valmax = self.ie.sorted_trace.shape[1]
+            self.ax_terms.set_ylim(sldr.valmin, sldr.valmax)
+            self._replot_epicycle()
+
+        def _save_animation(self, val):
+            fn = asksaveasfilename()  # TODO: restrict extension types
+            anikwargs = dict(dpi=150, writer=PillowWriter(fps=25))
+            fn = tk.filedialog.asksaveasfilename()
+            self.ani.save(out, **anikwargs)  # TODO
+
+    o = MyInterface()
+    o.show()
