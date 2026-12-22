@@ -209,6 +209,7 @@ if __name__ == "__main__":
     from tkinter.filedialog import askopenfilename, asksaveasfilename
 
     import matplotlib.pyplot as plt
+    from matplotlib import animation
     from matplotlib.backend_bases import key_press_handler
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.widgets import Button, RadioButtons, Slider
@@ -229,7 +230,11 @@ if __name__ == "__main__":
             TODO: tsp allowed runtime args 
             TODO: warning/error pop ups
             TODO: start/stop animation
+            TODO: handle fps/frame count
+            TODO: reset epicycle display if a new image is loaded
         """
+        frames = 100  # TODO: frames slider
+        interval = 30  # TODO: control interval with FPS slider
 
         def __init__(self):
             self.fig = plt.figure()
@@ -238,8 +243,10 @@ if __name__ == "__main__":
             self._arrange_axes()
             self._setup_widgets()
             self._preplot()
-
-        def show(self):
+            self.ani = animation.FuncAnimation(
+                fig=self.fig, frames=self.frames, interval=self.interval,
+                func=self._animfun
+            )  # TODO: is this the most efficient way?
             plt.show()  # TODO: is this the way?
 
         def _arrange_axes(self):
@@ -275,10 +282,10 @@ if __name__ == "__main__":
             self.btn_load = Button(self.ax_btn_load, "Load Image")
             self.btn_load.on_clicked(self._load_image)
 
-            self.btn_save = Button(self.ax_btn_save, "Save Animation")
+            self.btn_save = Button(self.ax_btn_save, "Save")
             self.btn_save.on_clicked(self._save_animation)
 
-            self.btn_tsp = Button(self.ax_btn_tsp, "Solve TSP")
+            self.btn_tsp = Button(self.ax_btn_tsp, "Render")
             self.btn_tsp.on_clicked(self._solve_tsp)
 
             # contour configuration
@@ -318,12 +325,13 @@ if __name__ == "__main__":
             self.slider_terms.on_changed(self._replot_epicycle)
 
         def _preplot(self):
-            self.line_trace = self.ax_trace.plot(
-                [], [], ",", color="tab:blue")[0]
-            self.line_tsp = self.ax_trace.plot(
-                [], [], ".", color="tab:orange")[0]
-            # TODO: animation preplot
-            self.line_epicycle = self.ax_anim.plot([], [], "k", ls="dotted")[0]
+            ed = ([], [])
+            self.line_trace, = self.ax_trace.plot(*ed, ",", color="tab:blue")
+            self.line_tsp, = self.ax_trace.plot(*ed, ".", color="tab:orange")
+            # TODO: how to plot all the circles?
+            self.line_epicycle, = self.ax_anim.plot(*ed, "k", ls="dotted")
+            self.anim_arm, = self.ax_anim.plot(*ed, "r")
+            self.anim_trace, = self.ax_anim.plot(*ed, c="tab:blue")
 
         def _update_canny_args(self, val):
             self.ie.canny_args = (self.t1slider.val, self.t2slider.val)
@@ -341,13 +349,25 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
-            if hasattr(self.ie, "trace"):
-                ofs = self.ie.trace.mean(1)[:, newaxis]
-                print(self.slider_terms.val)
-                ec = self.ie.epicycle(N=int(self.slider_terms.val))[0] + ofs
-                print(ec.shape)
-                self.line_epicycle.set_data(ec[0], -ec[1])
-                self.fig.canvas.draw()
+            if not hasattr(self.ie, "trace"):
+                return
+            # TODO: functionalize and share with ImageEpicycle
+            N = int(self.slider_terms.val)
+            self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
+                N, self.frames, img_align=True)
+            self.line_epicycle.set_data(*self.trace)
+            self.fig.canvas.draw()
+
+        def _animfun(self, frame):
+            if not hasattr(self, "line_pts"):
+                self.anim_arm.set_data([], [])
+                self.anim_trace.set_data([], [])
+                return
+            self.anim_arm.set_data(*self.line_pts[frame])
+            n = linspace(  # TODO: use explicit equation for better performance
+                0, self.trace.shape[1], self.frames
+            ).astype(int)[frame]
+            self.anim_trace.set_data(*self.trace[:, :n])
 
         def _update_decimation(self, val):
             pass  # TODO
@@ -368,17 +388,20 @@ if __name__ == "__main__":
         def _solve_tsp(self, val):
             # TODO: loading/waiting popup
             # TODO: reject trace with too many points
+            # TODO: handle TSP failure
             self.ie.epidata()
-            sldr = self.slider_terms
-            sldr.valmax = self.ie.sorted_trace.shape[1]
-            self.ax_terms.set_ylim(sldr.valmin, sldr.valmax)
+            self.slider_terms.valmax = self.ie.sorted_trace.shape[1]
+            self.ax_terms.set_ylim(
+                self.slider_terms.valmin, self.slider_terms.valmax
+            )
             self._replot_epicycle()
 
         def _save_animation(self, val):
             fn = asksaveasfilename()  # TODO: restrict extension types
             anikwargs = dict(dpi=150, writer=PillowWriter(fps=25))
+            # TODO: fps slider
+            # TODO: sync animation with fps
             fn = tk.filedialog.asksaveasfilename()
             self.ani.save(out, **anikwargs)  # TODO
 
-    o = MyInterface()
-    o.show()
+    MyInterface()
