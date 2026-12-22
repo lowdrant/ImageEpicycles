@@ -246,7 +246,8 @@ if __name__ == "__main__":
             self.ani = animation.FuncAnimation(
                 fig=self.fig, frames=self.frames, interval=self.interval,
                 func=self._animfun
-            )  # TODO: is this the most efficient way?
+            )
+            self.ani.pause()
             plt.show()  # TODO: is this the way?
 
         def _arrange_axes(self):
@@ -346,6 +347,7 @@ if __name__ == "__main__":
                 self.ie.retrace()
                 self.line_trace.set_data(self.ie.trace[0], -self.ie.trace[1])
                 self.ax_trace.set_title(f"N={self.ie.trace.shape[1]}")
+                self.ani.pause()
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
@@ -380,7 +382,8 @@ if __name__ == "__main__":
         def _load_image(self, val):
             fn = askopenfilename()  # TODO: restrict extension types
             if type(fn) is str:
-                self.ie.load(fn)
+                self.ie.load(fn)  # TODO: handle image loading errors
+                self.ani.pause()
                 # TODO: is this enough to refresh?
                 self.ax_img.imshow(self.ie.img)
                 self._replot_traces()
@@ -395,6 +398,7 @@ if __name__ == "__main__":
                 self.slider_terms.valmin, self.slider_terms.valmax
             )
             self._replot_epicycle()
+            self.ani.resume()
 
         def _save_animation(self, val):
             fn = asksaveasfilename()  # TODO: restrict extension types
