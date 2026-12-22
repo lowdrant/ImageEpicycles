@@ -47,18 +47,15 @@ updates = []
 for (i, n) in enumerate(Narr):
     a = ax.flatten()[i + 1]
     a.set_title(f"N={n}")
-    # ec = ie.epicycle(N=int(n))[0] + ie.trace.mean(1)[:, newaxis]  # match image
-    # a.plot(ec[0], -ec[1], "k", ls="dotted", alpha=0.5)
-    updates.append(ie.animfun(a, n, frames, img_align=True))
-
-
-def update(frame):
-    for fun in updates:
-        fun(frame)
-
+    updates.append(ie.animfun(a, n, frames,
+                              ptrkwargs={"color": "black", "marker": "s"},
+                              tracekwargs={"color": "tab:blue"}, circkwargs={"color": "red"},
+                              linekwargs={"color": "red"}, img_align=True, include_trace=True
+                              ))
 
 ani = animation.FuncAnimation(
-    fig=fig, func=update, frames=frames, interval=interval,
+    fig=fig, frames=frames, interval=interval,
+    func=lambda frame: [fun(frame) for fun in updates]
 )
 
 path = root / "assets" / "demo.gif"
