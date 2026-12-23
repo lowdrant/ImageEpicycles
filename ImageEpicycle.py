@@ -196,12 +196,12 @@ if __name__ == "__main__":
             TODO: handle fps/frame count
             TODO: reset epicycle display if a new image is loaded
             TODO: state machine to prevent false solutions
-            TODO: render circles - idea: hardcode max circles
         """
         tanim = 10  # anim length in seconds  TODO: slider
         fps = 20  # TODO: slider
         frames = tanim * fps
         interval = 1000/fps
+        Ncircmax = 500
 
         def __init__(self):
             self.fig = plt.figure()
@@ -299,7 +299,8 @@ if __name__ == "__main__":
 
             # Animation configuration
             self.slider_terms = Slider(
-                ax=self.ax_terms, valinit=1, valmin=1, valmax=100, valstep=1,
+                ax=self.ax_terms, valinit=1, valmin=1, valmax=self.Ncircmax,
+                valstep=1,
                 label="terms", orientation="vertical"
             )  # TODO: update values dynamically
             self.slider_terms.on_changed(self._replot_epicycle)
@@ -318,6 +319,9 @@ if __name__ == "__main__":
             self.line_epicycle, = self.ax_anim.plot(*ed, "k", ls="dotted")
             self.anim_arm, = self.ax_anim.plot(*ed, "r")
             self.anim_trace, = self.ax_anim.plot(*ed, c="tab:blue")
+            self.anim_circs = []
+            for _ in range(self.Ncircmax):
+                self.anim_circs.append(self.ax_anim.plot(*ed, c="r")[0])
 
         def _update_canny_args(self, val):
             self.ie.canny_args = (self.t1slider.val, self.t2slider.val)
@@ -341,9 +345,9 @@ if __name__ == "__main__":
                 self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
                     N, self.frames, img_align=True)
                 self.line_epicycle.set_data(*self.trace)
-                
+
                 # scale plots
-                r = sum(abs(w) for w in self.ie.epicycle(N=3)[1]) 
+                r = sum(abs(w) for w in self.ie.epicycle(N=3)[1])
                 r /= self.ie.trace.shape[1]
                 th = linspace(0, 2*pi)
                 scaleline = self.ax_anim.plot(
@@ -356,17 +360,18 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _animfun(self, frame):
-            # TODO: animate circles
-            # TODO: why is flip needed to rotate ccw?
             if not hasattr(self, "line_pts"):
                 self.anim_arm.set_data([], [])
                 self.anim_trace.set_data([], [])
             else:
-                self.anim_arm.set_data(*flip(self.line_pts, 0)[frame])
+                self.anim_arm.set_data(self.line_pts[frame])
                 n = linspace(  # TODO: use explicit equation for better performance
                     0, self.trace.shape[1], self.frames
                 ).astype(int)[frame]
-                self.anim_trace.set_data(*flip(self.trace, 1)[:, :n])
+                self.anim_trace.set_data(self.trace[:, :n])
+                # TODO: anim circs
+                for i in range(self.circ_pts.shape[2]):
+                    self.anim_circs[i].set_data(*self.circ_pts[frame, :, i])
             return self.anim_arm, self.anim_trace
 
         def _load_image(self, val):
@@ -379,7 +384,7 @@ if __name__ == "__main__":
             if type(fn) is str and len(fn) > 0:
                 self.ie.load(fn)  # TODO: handle image loading errors
                 self.ani.pause()
-                # TODO: is this enough to refresh?
+                # TODO: find a way that actually refreshes
                 self.ax_img.imshow(self.ie.img)
                 self._replot_traces()
 
@@ -388,10 +393,10 @@ if __name__ == "__main__":
             # TODO: reject trace with too many points
             # TODO: handle TSP failure
             self.ie.epidata()
-            self.slider_terms.valmax = self.ie.sorted_trace.shape[1]
-            self.ax_terms.set_ylim(
-                self.slider_terms.valmin, self.slider_terms.valmax
-            )
+            # self.slider_terms.valmax = self.ie.sorted_trace.shape[1]
+            # self.ax_terms.set_ylim(
+            #     self.slider_terms.valmin, self.slider_terms.valmax
+            # )
             self._replot_epicycle()
             self.ani.resume()
 
