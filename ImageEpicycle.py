@@ -196,7 +196,7 @@ if __name__ == "__main__":
             TODO: handle fps/frame count
             TODO: reset epicycle display if a new image is loaded
             TODO: state machine to prevent false solutions
-            TODO: render circles
+            TODO: render circles - idea: hardcode max circles
         """
         tanim = 10  # anim length in seconds  TODO: slider
         fps = 20  # TODO: slider
@@ -336,12 +336,23 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
-            # TODO: relim axes somehow
             if hasattr(self.ie, "trace"):  # TODO: ensure not using past soln
                 N = int(self.slider_terms.val)
                 self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
                     N, self.frames, img_align=True)
                 self.line_epicycle.set_data(*self.trace)
+                
+                # scale plots
+                r = sum(abs(w) for w in self.ie.epicycle(N=3)[1]) 
+                r /= self.ie.trace.shape[1]
+                th = linspace(0, 2*pi)
+                scaleline = self.ax_anim.plot(
+                    r * cos(th) + self.ie.trace[0].mean(),
+                    r * sin(th) - self.ie.trace[1].mean()
+                )[0]
+                self.ax_anim.relim()
+                scaleline.remove()
+
                 self.fig.canvas.draw()
 
         def _animfun(self, frame):
@@ -386,6 +397,7 @@ if __name__ == "__main__":
 
         def _save_animation(self, val):
             # https://stackoverflow.com/questions/4325733/save-a-subplot-in-matplotlib
+            # idea: spawn a second figure with the same animation and save that
             anikwargs = dict(
                 dpi=150, writer=animation.PillowWriter(fps=self.fps),
                 savefig_kwargs={"bbox_inches":  # TODO: make this work
