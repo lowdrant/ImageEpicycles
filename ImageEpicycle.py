@@ -14,80 +14,14 @@ from scipy.spatial.distance import pdist, squareform
 __all__ = ["ImageEpicycle"]
 
 
-def contour(gray, canny_args=[], contour_args=[]):
-    "Contour a grayscale image using the cv.Canny -> cv.findContours pipeline"
-    edges = cv.Canny(gray, *canny_args)
-    contours, hierarchy = cv.findContours(edges, *contour_args)
-    return edges, contours, hierarchy
-
-
-def trace(contours):
-    "Get pixel coordinates of OpenCV contours as a 2xN array"
-    # TODO: this is not technically the original pixel coordinates
-    trace = concatenate(contours)[:, 0, :].T  # represent as single line
-    trace[1] *= -1  # flip y to have same orientation as image
-    # trace -= trace.mean(axis=1).astype(int)[:, newaxis]
-    return trace
-
-
-def sort_trace(
-    trace,
-    first_solution_strategy=routing_enums_pb2.FirstSolutionStrategy.CHRISTOFIDES,
-    local_search_metaheuristic=routing_enums_pb2.LocalSearchMetaheuristic.SIMULATED_ANNEALING,
-    time_limit_seconds=60
-    # TODO: provide an initial route
-):
-
-    # Configure the routing problem: distance matrix for a single vehicle
-    distace_mtx = (squareform(pdist(trace.T)) * 10).astype(int)
-    manager = pywrapcp.RoutingIndexManager(len(distace_mtx), 1, 0)
-    routing = pywrapcp.RoutingModel(manager)
-
-    def distance_cb(i, j):
-        return distace_mtx[manager.IndexToNode(j)][manager.IndexToNode(i)]
-    transit_callback_index = routing.RegisterTransitCallback(distance_cb)
-    routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
-
-    # Configure algorithm
-    search_parameters = pywrapcp.DefaultRoutingSearchParameters()
-    search_parameters.first_solution_strategy = first_solution_strategy
-    search_parameters.local_search_metaheuristic = local_search_metaheuristic
-    search_parameters.time_limit.seconds = time_limit_seconds
-
-    # Solve and return
-    solution = routing.SolveWithParameters(search_parameters)
-    if solution:
-        index = routing.Start(0)
-        idxs = [index]
-        while not routing.IsEnd(index):
-            index = solution.Value(routing.NextVar(index))
-            idxs.append(index)
-        idxs.pop(-1)  # there's a one-too-many index in the output?
-        return trace[:, idxs]
-    return
-
-
-def epidata(trace):
-    "Create epicycle data for a 2xN array representing N 2D points"
-    sig = trace[0] + 1j * trace[1]
-    sig -= sig.mean()
-    coeffs = fft(sig)
-    sorted_k = sorted(  # sort coeffs in descending size
-        range(len(coeffs)),
-        key=lambda i: abs(coeffs[i]),
-        reverse=True
-    )
-    return coeffs, sorted_k
-
-
 class ImageEpicycle:
     canny_args = (50, 200)  # pokemon have nice edges, so not very complex
     contour_args = (cv.RETR_TREE, cv.CHAIN_APPROX_NONE)  # TODO: setters
-    tsp_args = {
-        "first_solution_strategy": routing_enums_pb2.FirstSolutionStrategy.CHRISTOFIDES,
-        "local_search_metaheuristic": routing_enums_pb2.LocalSearchMetaheuristic.SIMULATED_ANNEALING,
-        "time_limit_seconds": 60
-    }
+    first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.CHRISTOFIDES)
+    local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.SIMULATED_ANNEALING)
+    time_limit_seconds = 60
     decimation = 1
 
     def __init__(self, fn=None):
@@ -102,15 +36,54 @@ class ImageEpicycle:
 
     def retrace(self):
         self.gray = cv.cvtColor(self.img, cv.COLOR_RGB2GRAY)
-        self.edges, self.contours, self.hierarchy = contour(
-            self.gray, self.canny_args, self.contour_args
-        )
-        self.trace = trace(self.contours)
+        self.edges = cv.Canny(self.gray, *self.canny_args)
+        self.contours, self.hierarchy = cv.findContours(
+            self.edges, *self.contour_args)
+        # represent as single line
+        self.trace = concatenate(self.contours)[:, 0, :].T
+        self.trace[1] *= -1  # flip y to have same orientation as image
 
     def epidata(self):
         tr = self.trace[:, ::self.decimation]
-        self.sorted_trace = sort_trace(tr, **self.tsp_args)
-        self.coeffs, self.sorted_k = epidata(self.sorted_trace)
+
+        # TSP to get nice path
+        # - setup solver api
+        distance_mtx = (squareform(pdist(tr.T)) * 10).astype(int)
+        manager = pywrapcp.RoutingIndexManager(len(distance_mtx), 1, 0)
+        routing = pywrapcp.RoutingModel(manager)
+
+        def distance_cb(i, j):
+            return distance_mtx[manager.IndexToNode(j)][manager.IndexToNode(i)]
+        transit_callback_index = routing.RegisterTransitCallback(distance_cb)
+        routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+        # - configure search
+        search_parameters = pywrapcp.DefaultRoutingSearchParameters()
+        search_parameters.first_solution_strategy = self.first_solution_strategy
+        search_parameters.local_search_metaheuristic = self.local_search_metaheuristic
+        search_parameters.time_limit.seconds = self.time_limit_seconds
+        # - solve
+        solution = routing.SolveWithParameters(search_parameters)
+        # - construct soln
+        if solution:
+            index = routing.Start(0)
+            idxs = [index]
+            while not routing.IsEnd(index):
+                index = solution.Value(routing.NextVar(index))
+                idxs.append(index)
+            idxs.pop(-1)  # there's a one-too-many index in the output?
+            self.sorted_trace = tr[:, idxs]
+
+        # TODO: handle no soln
+
+        # DFT sorted path as complex 1-d signal
+        sig = self.sorted_trace[0] + 1j * self.sorted_trace[1]  # 1-d signal
+        sig -= sig.mean()
+        self.coeffs = fft(sig)
+        self.sorted_k = sorted(  # sort coeffs in descending size
+            range(len(self.coeffs)),
+            key=lambda i: abs(self.coeffs[i]),
+            reverse=True
+        )
 
     def epicycle(self, N=None):
         if N is None:
