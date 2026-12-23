@@ -353,8 +353,13 @@ if __name__ == "__main__":
             return self.anim_arm, self.anim_trace
 
         def _load_image(self, val):
-            fn = askopenfilename()  # TODO: restrict extension types
-            if type(fn) is str:
+            # https://stackoverflow.com/questions/20852514/list-file-extensions-supported-by-opencv
+            fn = askopenfilename(
+                filetypes=[("images", "*." + v) for v in
+                           ("bmp", "jpg", "png", "dib", "jpeg", "tiff", "tif",
+                            "pbm", "pgm", "ppm")] + [("any", "*")]
+            )
+            if type(fn) is str and len(fn) > 0:
                 self.ie.load(fn)  # TODO: handle image loading errors
                 self.ani.pause()
                 # TODO: is this enough to refresh?
@@ -374,11 +379,18 @@ if __name__ == "__main__":
             self.ani.resume()
 
         def _save_animation(self, val):
-            fn = asksaveasfilename()  # TODO: restrict extension types
-            anikwargs = dict(dpi=150, writer=animation.PillowWriter(fps=25))
-            # TODO: fps slider
-            # TODO: sync animation with fps
-            fn = tk.filedialog.asksaveasfilename()
-            self.ani.save(out, **anikwargs)  # TODO
+            # https://stackoverflow.com/questions/4325733/save-a-subplot-in-matplotlib
+            anikwargs = dict(
+                dpi=150, writer=animation.PillowWriter(fps=25),
+                savefig_kwargs={"bbox_inches":  # TODO: make this work
+                                self.ax_anim.get_window_extent().transformed(
+                                    self.fig.dpi_scale_trans.inverted())
+                                }
+            )
+            fn = asksaveasfilename(
+                defaultextension=".gif", filetypes=[("", "*.gif")]
+            )
+            if type(fn) is str and len(fn) > 0:
+                self.ani.save(fn, **anikwargs)  # TODO
 
     MyInterface()
