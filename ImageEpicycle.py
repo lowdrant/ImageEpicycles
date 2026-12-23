@@ -1,6 +1,6 @@
 """
     Exports ImageEpicycle, a class for computing epicycles that follow image
-    contours in an aesthetically pleasing way. 
+    contours in an aesthetically pleasing way.
 
     Provides a GUI for tuning metaparameters when run as a script.
 """
@@ -187,24 +187,15 @@ if __name__ == "__main__":
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.widgets import Button, RadioButtons, Slider
 
-    """
-    Global Variables
-
-    image epicycle object
-    axes for plotting 
-    data in those axes
-    """
-
     class MyInterface:
         """
             Convenience class to avoid routing a bunch of global variables
             TODO: tidyup placement
             TODO: gray out buttons and sliders when not available
-            TODO: tsp allowed runtime args 
             TODO: warning/error pop ups
-            TODO: start/stop animation
             TODO: handle fps/frame count
             TODO: reset epicycle display if a new image is loaded
+            TODO: state machine to prevent false solutions
         """
         frames = 100  # TODO: frames slider
         interval = 30  # TODO: control interval with FPS slider
@@ -218,7 +209,7 @@ if __name__ == "__main__":
             self._preplot()
             self.ani = animation.FuncAnimation(
                 fig=self.fig, frames=self.frames, interval=self.interval,
-                func=self._animfun
+                func=self._animfun  # , blit=True
             )
             self.ani.pause()
             plt.show()  # TODO: is this the way?
@@ -230,24 +221,28 @@ if __name__ == "__main__":
             self.ax_trace = self.fig.add_subplot(132)
             self.ax_anim = self.fig.add_subplot(133)
             for (i, ax) in enumerate(self.fig.axes):
-                # ax.axis("off")
+                ax.axis("off")
                 ax.set_aspect("equal")
                 if i > 0:
                     ax.sharex(self.ax_img)
                     ax.sharey(self.ax_img)
 
             # widgets
+            # - buttons
             y = 0.8
             self.ax_btn_load = self.fig.add_axes((0.15, y, 0.16, 0.04))
             self.ax_btn_tsp = self.fig.add_axes((0.5-0.08, y, 0.16, 0.04))
             self.ax_btn_save = self.fig.add_axes((0.7, y, 0.16, 0.04))
-
+            # - multiple choice
             self.ax_contour_radio = self.fig.add_axes((0.02, 0.025, 0.3, 0.2))
             self.ax_lsmh_radio = self.fig.add_axes((0.34, 0.025, 0.3, 0.2))
-
+            # - horizontal sliders
             self.ax_thresh1 = self.fig.add_axes((0.7, 0.15, 0.2, 0.0225))
             self.ax_thresh2 = self.fig.add_axes((0.7, 0.05, 0.2, 0.0225))
+            self.ax_tsp_time = self.fig.add_axes((0.7, 0.1, 0.2, 0.0225))
+            self.ax_fps = self.fig.add_axes((0.7, 0.2, 0.2, 0.0225))
             # self.ax_decimation = self.fig.add_axes((0.12, 0.3, 0.0225, 0.6))
+            # - vertical sliders
             self.ax_terms = self.fig.add_axes((0.92, 0.3, 0.0225, 0.4))
 
         def _setup_widgets(self):
@@ -266,9 +261,11 @@ if __name__ == "__main__":
             tkwargs = dict(valmin=0, valmax=255,
                            orientation="horizontal", valstep=1)
             self.t1slider = Slider(
-                ax=self.ax_thresh1, **tkwargs, label="t1", valinit=self.ie.canny_args[0])
+                ax=self.ax_thresh1, **tkwargs, label="canny low",
+                valinit=self.ie.canny_args[0])
             self.t2slider = Slider(
-                ax=self.ax_thresh2, **tkwargs, label="t2", valinit=self.ie.canny_args[1])
+                ax=self.ax_thresh2, **tkwargs, label="canny high",
+                valinit=self.ie.canny_args[1])
             self.t1slider.on_changed(self._update_canny_args)
             self.t2slider.on_changed(self._update_canny_args)
 
@@ -279,23 +276,35 @@ if __name__ == "__main__":
             self.contour_radio.on_clicked(self._update_contour_args)
 
             # TSP configuration
-            # self.slider_decimation = Slider(
-            #     ax=self.ax_decimation, valinit=1, valmin=1, valmax=100, valstep=1,
-            #     label="decimation"
-            # )  # TODO: update values dynamically
-            # self.slider_decimation.on_changed(self._update_decimation)
+            self.slider_tsp_time = Slider(
+                ax=self.ax_tsp_time, valmin=10, valmax=300, valstep=10,
+                valinit=self.ie.time_limit_seconds, label="t (s)"
+            )
+            self.slider_tsp_time.on_changed(
+                lambda val: setattr(self.ie, "time_limit_seconds", int(val))
+            )
 
             self.lsmh_radio = RadioButtons(self.ax_lsmh_radio, (
                 "AUTOMATIC", "GREEDY_DESCENT", "GUIDED_LOCAL_SEARCH",
                 "SIMULATED_ANNEALING", "TABU_SEARCH", "GENERIC_TABU_SEARCH"
             ))
-            self.lsmh_radio.on_clicked(self._update_lsmh)
+            self.lsmh_radio.on_clicked(
+                lambda val: setattr(
+                    self.ie, "local_search_metaheuristic",
+                    getattr(routing_enums_pb2.LocalSearchMetaheuristic, val)
+                ))
 
-            # Epicycle configuration
+            # Animation configuration
             self.slider_terms = Slider(
                 ax=self.ax_terms, valinit=1, valmin=1, valmax=100, valstep=1,
                 label="terms", orientation="vertical"
             )  # TODO: update values dynamically
+            self.slider_terms.on_changed(self._replot_epicycle)
+
+            self.slider_fps = Slider(
+                ax=self.ax_fps, valmin=10, valmax=100, valinit=30, valstep=5,
+                label="fps", orientation="horizontal"
+            )
             self.slider_terms.on_changed(self._replot_epicycle)
 
         def _preplot(self):
@@ -324,14 +333,12 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
-            if not hasattr(self.ie, "trace"):
-                return
-            # TODO: functionalize and share with ImageEpicycle
-            N = int(self.slider_terms.val)
-            self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
-                N, self.frames, img_align=True)
-            self.line_epicycle.set_data(*self.trace)
-            self.fig.canvas.draw()
+            if hasattr(self.ie, "trace"):  # TODO: ensure we actually got a soln
+                N = int(self.slider_terms.val)
+                self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
+                    N, self.frames, img_align=True)
+                self.line_epicycle.set_data(*self.trace)
+                self.fig.canvas.draw()
 
         def _animfun(self, frame):
             if not hasattr(self, "line_pts"):
@@ -343,14 +350,7 @@ if __name__ == "__main__":
                 0, self.trace.shape[1], self.frames
             ).astype(int)[frame]
             self.anim_trace.set_data(*self.trace[:, :n])
-
-        def _update_decimation(self, val):
-            pass  # TODO
-
-        def _update_lsmh(self, val):
-            self.ie.tsp_args["local_search_metaheuristic"] = getattr(
-                routing_enums_pb2.LocalSearchMetaheuristic, val
-            )
+            return self.anim_arm, self.anim_trace
 
         def _load_image(self, val):
             fn = askopenfilename()  # TODO: restrict extension types
@@ -375,7 +375,7 @@ if __name__ == "__main__":
 
         def _save_animation(self, val):
             fn = asksaveasfilename()  # TODO: restrict extension types
-            anikwargs = dict(dpi=150, writer=PillowWriter(fps=25))
+            anikwargs = dict(dpi=150, writer=animation.PillowWriter(fps=25))
             # TODO: fps slider
             # TODO: sync animation with fps
             fn = tk.filedialog.asksaveasfilename()
