@@ -336,7 +336,8 @@ if __name__ == "__main__":
                 self.ie.retrace()
                 self.line_trace.set_data(self.ie.trace[0], -self.ie.trace[1])
                 self.ax_trace.set_title(f"N={self.ie.trace.shape[1]}")
-                self.ani.pause()
+                for ax in self.fig.axes:
+                    ax.relim()
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
@@ -347,6 +348,8 @@ if __name__ == "__main__":
                 self.line_epicycle.set_data(*self.trace)
 
                 # scale plots
+                for cp in self.anim_circs[N+1:]:
+                    cp.set_data([], [])
                 r = sum(abs(w) for w in self.ie.epicycle(N=3)[1])
                 r /= self.ie.trace.shape[1]
                 th = linspace(0, 2*pi)
@@ -384,8 +387,11 @@ if __name__ == "__main__":
             if type(fn) is str and len(fn) > 0:
                 self.ie.load(fn)  # TODO: handle image loading errors
                 self.ani.pause()
-                # TODO: find a way that actually refreshes
+                self.ax_img.cla()
+                self.ax_img.axis("off")
                 self.ax_img.imshow(self.ie.img)
+                for ln in self.ax_anim.lines:
+                    ln.set_data([], [])
                 self._replot_traces()
 
         def _solve_tsp(self, val):
