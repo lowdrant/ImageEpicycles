@@ -4,8 +4,6 @@ from pathlib import Path
 import cv2
 import matplotlib.animation as animation
 import matplotlib.pyplot as plt
-from numpy import (argwhere, c_, cos, cumsum, exp, flip, imag, linspace,
-                   newaxis, pi, real, repeat, sin, stack)
 from ortools.constraint_solver import routing_enums_pb2
 
 root = Path(__file__).resolve().parents[1]
@@ -27,7 +25,7 @@ except Exception as e:
     ie = ImageEpicycle(fn)
     ie.canny_args = (231, 255)
     ie.contour_args = (cv2.RETR_TREE, cv2.CHAIN_APPROX_TC89_KCOS)
-    ie.tsp_args["local_search_metaheuristic"] = (
+    ie.local_search_metaheuristic = (
         routing_enums_pb2.LocalSearchMetaheuristic.AUTOMATIC)
     ie.decimation = 1
     ie.retrace()
@@ -41,17 +39,18 @@ for a in ax.flatten():
     a.axis("off")
     a.set_aspect("equal")
 
-ax[0, 0].imshow(cv2.cvtColor(ie.img, cv2.COLOR_BGR2RGB))
+ax[0, 0].imshow(ie.img)
 
 updates = []
 for (i, n) in enumerate(Narr):
     a = ax.flatten()[i + 1]
     a.set_title(f"N={n}")
-    updates.append(ie.animfun(a, n, frames,
-                              ptrkwargs={"color": "black", "marker": "s"},
-                              tracekwargs={"color": "tab:blue"}, circkwargs={"color": "red"},
-                              linekwargs={"color": "red"}, img_align=True, include_trace=True
-                              ))
+    updates.append(ie.animfun(
+        a, n, frames, img_align=True, include_trace=True,
+        ptrkwargs={"color": "black", "marker": "s"},
+        tracekwargs={"color": "tab:blue"}, circkwargs={"color": "red"},
+        linekwargs={"color": "red"}
+    ))
 
 ani = animation.FuncAnimation(
     fig=fig, frames=frames, interval=interval,
