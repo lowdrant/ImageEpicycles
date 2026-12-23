@@ -196,9 +196,12 @@ if __name__ == "__main__":
             TODO: handle fps/frame count
             TODO: reset epicycle display if a new image is loaded
             TODO: state machine to prevent false solutions
+            TODO: render circles
         """
-        frames = 100  # TODO: frames slider
-        interval = 30  # TODO: control interval with FPS slider
+        tanim = 10  # anim length in seconds  TODO: slider
+        fps = 20  # TODO: slider
+        frames = tanim * fps
+        interval = 1000/fps
 
         def __init__(self):
             self.fig = plt.figure()
@@ -333,7 +336,8 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
-            if hasattr(self.ie, "trace"):  # TODO: ensure we actually got a soln
+            # TODO: relim axes somehow
+            if hasattr(self.ie, "trace"):  # TODO: ensure not using past soln
                 N = int(self.slider_terms.val)
                 self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
                     N, self.frames, img_align=True)
@@ -341,15 +345,17 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _animfun(self, frame):
+            # TODO: animate circles
+            # TODO: why is flip needed to rotate ccw?
             if not hasattr(self, "line_pts"):
                 self.anim_arm.set_data([], [])
                 self.anim_trace.set_data([], [])
-                return
-            self.anim_arm.set_data(*self.line_pts[frame])
-            n = linspace(  # TODO: use explicit equation for better performance
-                0, self.trace.shape[1], self.frames
-            ).astype(int)[frame]
-            self.anim_trace.set_data(*self.trace[:, :n])
+            else:
+                self.anim_arm.set_data(*flip(self.line_pts, 0)[frame])
+                n = linspace(  # TODO: use explicit equation for better performance
+                    0, self.trace.shape[1], self.frames
+                ).astype(int)[frame]
+                self.anim_trace.set_data(*flip(self.trace, 1)[:, :n])
             return self.anim_arm, self.anim_trace
 
         def _load_image(self, val):
@@ -381,7 +387,7 @@ if __name__ == "__main__":
         def _save_animation(self, val):
             # https://stackoverflow.com/questions/4325733/save-a-subplot-in-matplotlib
             anikwargs = dict(
-                dpi=150, writer=animation.PillowWriter(fps=25),
+                dpi=150, writer=animation.PillowWriter(fps=self.fps),
                 savefig_kwargs={"bbox_inches":  # TODO: make this work
                                 self.ax_anim.get_window_extent().transformed(
                                     self.fig.dpi_scale_trans.inverted())
