@@ -4,6 +4,7 @@ from pathlib import Path
 import cv2
 import matplotlib.animation as animation
 import matplotlib.pyplot as plt
+from numpy import cos, linspace, pi, sin
 from ortools.constraint_solver import routing_enums_pb2
 
 root = Path(__file__).resolve().parents[1]
@@ -14,8 +15,9 @@ from ImageEpicycle import ImageEpicycle  # nopep8
 
 fn = root / "assets" / "kyogre.jpg"
 Narr = [5, 50, 500]
-frames = 100
-interval = 50
+fps = 20
+tanim = 10
+frames = fps * tanim
 
 try:
     assert ie.sorted_trace.shape == (2, 5243)
@@ -52,12 +54,19 @@ for (i, n) in enumerate(Narr):
         linekwargs={"color": "red"}
     ))
 
+# pre-scale axes by plotting a big circle
+r = sum(abs(w) for w in ie.epicycle(N=2)[1]) / ie.trace.shape[1]
+th = linspace(0, 2*pi)
+ax[0, 1].plot(r * cos(th) + ie.trace[0].mean(),
+              r * sin(th) - ie.trace[1].mean())[0].remove()
+
 ani = animation.FuncAnimation(
-    fig=fig, frames=frames, interval=interval,
+    fig=fig, frames=frames, interval=1000/fps,
     func=lambda frame: [fun(frame) for fun in updates]
 )
+fig.tight_layout()
 
 path = root / "assets" / "demo.gif"
-# ani.save(path, dpi=150, writer=animation.PillowWriter(fps=20))
+ani.save(path, dpi=150, writer=animation.PillowWriter(fps=20))
 
 plt.show()
