@@ -31,8 +31,9 @@ class ImageEpicycle:
         # self.epidata()
 
     def load(self, fn):
-        self.img = cv.cvtColor(
-            cv.imread(fn, cv.IMREAD_COLOR), cv.COLOR_BGR2RGB)
+        self.img = cv.imread(fn, cv.IMREAD_COLOR)
+        if self.img is not None:
+            self.img = cv.cvtColor(self.img, cv.COLOR_BGR2RGB)
 
     def retrace(self):
         self.gray = cv.cvtColor(self.img, cv.COLOR_RGB2GRAY)
@@ -179,6 +180,7 @@ class ImageEpicycle:
 
 
 if __name__ == "__main__":
+    from tkinter import messagebox
     from tkinter.filedialog import askopenfilename, asksaveasfilename
 
     import matplotlib.pyplot as plt
@@ -332,7 +334,7 @@ if __name__ == "__main__":
             self._replot_traces()
 
         def _replot_traces(self):
-            if hasattr(self.ie, "img"):
+            if hasattr(self.ie, "img") and self.ie.img is not None:
                 self.ie.retrace()
                 self.line_trace.set_data(self.ie.trace[0], -self.ie.trace[1])
                 self.ax_trace.set_title(f"N={self.ie.trace.shape[1]}")
@@ -386,13 +388,20 @@ if __name__ == "__main__":
             )
             if type(fn) is str and len(fn) > 0:
                 self.ie.load(fn)  # TODO: handle image loading errors
-                self.ani.pause()
-                self.ax_img.cla()
-                self.ax_img.axis("off")
-                self.ax_img.imshow(self.ie.img)
-                for ln in self.ax_anim.lines:
-                    ln.set_data([], [])
-                self._replot_traces()
+                if self.ie.img is None:
+                    msgbox = messagebox.Message(
+                        message=f"failed to open '{fn}'",
+                        icon=messagebox.WARNING
+                    )
+                    msgbox.show()
+                else:
+                    self.ani.pause()
+                    self.ax_img.cla()
+                    self.ax_img.axis("off")
+                    self.ax_img.imshow(self.ie.img)
+                    for ln in self.ax_anim.lines:
+                        ln.set_data([], [])
+                    self._replot_traces()
 
         def _solve_tsp(self, val):
             # TODO: loading/waiting popup
