@@ -22,19 +22,19 @@ This codebase is written entirely in the [Python programming language](python.or
 #### GUI Element Explanation, Left-to-Right, Top-to-Bottom
 ##### Load Image
 Opens a dialog box to select the file to generate epicycles of. Loading new images will disable the animation until a new one is rendered.
-##### Render
+###### Render
 Render the animation. This takes a substantial amount of time (by default, one minute), during which the GUI will not respond. Rendering is limited to under 10000 points in the image trace (center plot) for processing power limitations.
-##### Save
+###### Save
 Save the animation. Currently saves an animation containing the entire GUI. 
-##### Leftmost Plot
+###### Leftmost Plot
 Displays the image currently loaded into the GUI. Use the "Load Image" button to load a different image.
-##### Center Plot
+###### Center Plot
 Displays points in the image trace as understood by the processing pipeline. "N=XXX" displays the total number (XXX) points in the trace. The image trace can be changed using the left radio buttons (CHAIN_APPROX_YYY) or the "canny low" and "canny high" sliders.
 ##### Rightmost Plot
 Displays the epicycle animation. The number of terms in the epicycle being animated can be changed using the terms slider.
-##### Terms Slider
+###### Terms Slider
 Sets the number of terms in the epicycle being animated. Changing the number of terms **does not** require re-rendering. Terms are limited to a maximum of 500 for processing reasons. 500 terms usually redraws the image near-perfectly to the human eye. 
-##### Left Radio Buttons (CHAIN_APPROX_YYY)
+###### Left Radio Buttons (CHAIN_APPROX_YYY)
 Selects the algorithm used to compress points in the image trace (Center Plot). Lower selections usually result in fewer points. See [cv::ContourApproximationModes](https://docs.opencv.org/3.4.20/d3/dc0/group__imgproc__shape.html#ga4303f45752694956374734a03c54d5ff) for  technical details.
 ###### Right Radio Buttons
 Select the sorting algorithm used to sort the points in the image trace prior to epicycle calculations. "SIMULATED_ANNEALING" is an effective default. See [ORTools TSP local search options](https://developers.google.com/optimization/routing/routing_options#local_search_options) for technical details.
