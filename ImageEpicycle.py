@@ -373,11 +373,11 @@ if __name__ == "__main__":
                 self.anim_arm.set_data([], [])
                 self.anim_trace.set_data([], [])
             else:
-                self.anim_arm.set_data(self.line_pts[frame])
+                self.anim_arm.set_data(*self.line_pts[frame])
                 n = linspace(  # TODO: use explicit equation for better performance
                     0, self.trace.shape[1], self.frames
                 ).astype(int)[frame]
-                self.anim_trace.set_data(self.trace[:, :n])
+                self.anim_trace.set_data(*self.trace[:, :n])
                 # TODO: anim circs
                 for i in range(self.circ_pts.shape[2]):
                     self.anim_circs[i].set_data(*self.circ_pts[frame, :, i])
