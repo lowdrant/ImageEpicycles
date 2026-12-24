@@ -74,17 +74,22 @@ class ImageEpicycle:
             idxs.pop(-1)  # there's a one-too-many index in the output?
             self.sorted_trace = tr[:, idxs]
 
-        # TODO: handle no soln
+            # DFT sorted path as complex 1-d signal
+            sig = self.sorted_trace[0] + 1j * \
+                self.sorted_trace[1]  # 1-d signal
+            sig -= sig.mean()
+            self.coeffs = fft(sig)
+            self.sorted_k = sorted(  # sort coeffs in descending size
+                range(len(self.coeffs)),
+                key=lambda i: abs(self.coeffs[i]),
+                reverse=True
+            )
+        else:
+            self.sorted_trace = None
+            self.coeffs = None
+            self.sorted_k = None
 
-        # DFT sorted path as complex 1-d signal
-        sig = self.sorted_trace[0] + 1j * self.sorted_trace[1]  # 1-d signal
-        sig -= sig.mean()
-        self.coeffs = fft(sig)
-        self.sorted_k = sorted(  # sort coeffs in descending size
-            range(len(self.coeffs)),
-            key=lambda i: abs(self.coeffs[i]),
-            reverse=True
-        )
+        return solution
 
     def epicycle(self, N=None):
         if N is None:
@@ -188,6 +193,9 @@ if __name__ == "__main__":
     from matplotlib.backend_bases import key_press_handler
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.widgets import Button, RadioButtons, Slider
+
+    def warningpopup(msg):
+        messagebox.Message(message=msg, icon=messagebox.WARNING).show()
 
     class MyInterface:
         """
@@ -389,11 +397,7 @@ if __name__ == "__main__":
             if type(fn) is str and len(fn) > 0:
                 self.ie.load(fn)  # TODO: handle image loading errors
                 if self.ie.img is None:
-                    msgbox = messagebox.Message(
-                        message=f"failed to open '{fn}'",
-                        icon=messagebox.WARNING
-                    )
-                    msgbox.show()
+                    warningpopup(f"failed to open image '{fn}'",)
                 else:
                     self.ani.pause()
                     self.ax_img.cla()
@@ -404,14 +408,16 @@ if __name__ == "__main__":
                     self._replot_traces()
 
         def _solve_tsp(self, val):
-            # TODO: loading/waiting popup
-            # TODO: reject trace with too many points
-            # TODO: handle TSP failure
-            self.ie.epidata()
-            # self.slider_terms.valmax = self.ie.sorted_trace.shape[1]
-            # self.ax_terms.set_ylim(
-            #     self.slider_terms.valmin, self.slider_terms.valmax
-            # )
+            n = self.ie.trace[:, ::self.ie.decimation].shape[1]
+            if n > 10000:
+                warningpopup(
+                    f"Too many points, adjust image processing parameters ({n}>10000)")
+                return
+            if not self.ie.epidata():
+                warningpopup(
+                    f"failed to render: try increasing render time or changing method"
+                )
+                return
             self._replot_epicycle()
             self.ani.resume()
 
