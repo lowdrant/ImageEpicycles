@@ -347,7 +347,7 @@ if __name__ == "__main__":
                 self.fig.canvas.draw()
 
         def _replot_epicycle(self, val=None):
-            if hasattr(self.ie, "trace"):  # TODO: ensure not using past soln
+            if hasattr(self.ie, "coeffs"):  # TODO: ensure not using past soln
                 N = int(self.slider_terms.val)
                 self.line_pts, self.circ_pts, self.trace = self.ie.animdata(
                     N, self.frames, img_align=True)
