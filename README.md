@@ -91,7 +91,7 @@ We want to generate an epicycle that recognizably traces an image. The pipeline 
 
 ### (1) Contour Extraction
 
-Epicycles are computed from paths provided in some flavor of `(x, y)` coordinates. The path which traces a picture, as on stencil paper, closely relates to contours in image processing. The boundaries between different parts of an image, such as text or spots on a leopard, usually have some sudden change in coloration or brightness. These boundaries are called edges, and organizing edges into groups of points is termed contour extraction. The points returned by contour extraction algorithms are exactly the points which will trace out an image.
+Epicycles here are computed from paths in provided in `(x, y)` coordinates. The path which traces a picture as on stencil paper -- the "image trace" -- closely relates to contours in image processing. The boundaries between different parts of an image, e.g. spots on a leopard, usually are colocated with a sudden change in coloration or brightness. These boundaries are called edges, and organizing edges into groups of points is termed contour extraction. The points returned by contour extraction algorithms are exactly the points which will trace out an image.
 
 [OpenCV](https://docs.opencv.org) provides a straightforward means to extract image contours, leveraged here:
 1. Convert the image to grayscale
@@ -102,15 +102,16 @@ Epicycles are computed from paths provided in some flavor of `(x, y)` coordinate
 ![](assets/contours.png)
 
 ### (2) Point Sorting
-Unfortunately, OpenCV generally produces a trace with many large jumps, as in the example above. Given points arranged in a circle, the human brain tends to trace the original circle. Contouring algorithms have no such compunction, and could easily produce a trace resembling a haystack.
+Unfortunately, OpenCV generally produces an image trace with many large jumps, as in the example above. Given points arranged in a circle, the human brain tends to trace the original circle. Contouring algorithms have no such compunction, and could easily produce a trace resembling a haystack:
 
 ![](assets/circle_zigzag.png)
 
-These large jumps introduce two problems for epicycle generation. First, the initial trace may be completely unrecognizable.  Secondly, the volume of large jumps introduces high-frequency information into the epicycle, requiring more high-frequency terms to reproduce the (poorly constructed) trace at the same level of fidelity. Both of these issues are directly related to the distance between consecutive points, and somewhat less directly to the overall distance traveled by the trace (the overall path distance). It stands to reason that minizing the overall path distance will ameliorate both problems. Fortunately, this minimization is well-studied in logistics.
+These large jumps introduce two problems for epicycle generation. First, the initial image trace may be unrecognizable. Second, large jumps introduce high-frequency information, requiring more high-frequency terms to reproduce the initial image trace. Both issues directly relate to the distance between consecutive points, and somewhat less directly to the overall distance traveled by the image trace (the overall path distance). Minimizing the overall path distance should ameliorate both problems. Fortunately, this minimization is well-studied in logistics.
 
-Finding the path (formally, Hamiltonian Cycle) that minimizes the overall path distance for a fixed set of points is known as the [Traveling Salesman (or Salesperson) Problem](https://en.wikipedia.org/wiki/Travelling_salesman_problem). Even approximately solving TSP is famously computationaly expensive, and so this step makes up >90\% of the time spent in the pipeline. This codebase uses [ORTools](https://developers.google.com/optimization) TSP solvers to sort the trace.
+Finding the path (formally, Hamiltonian Cycle) that minimizes the overall path distance for a fixed set of points is known as the [Traveling Salesman (or Salesperson) Problem](https://en.wikipedia.org/wiki/Travelling_salesman_problem) (TSP). Solving the TSP is well-studied, and this codebase uses [ORTools](https://developers.google.com/optimization) to do so. This step makes up >90\% of the time spent in the pipeline.
 
 ### (3) Epicycle Generation
+
 Epicycles effectively trace out a sequence of points by following the end-point of a stack of circles of different sizes rotating at different speeds. This immediately suggests a kind of [Fourier analysis](https://en.wikipedia.org/wiki/Fourier_analysis). Every one-dimensional data sequence decomposes into a sum of cosines and sines under the DFT, implied periodicity aside. However, image traces contain two-dimensional data: `(x, y)` coordinate pairs where the DFT expects one-dimensional data. Image outlines are not sampled uniformly in space, so the 2D DFT does not apply in the usual way. Instead, representing a trace as sequence of complex numbers `x + jy`, where the real and imaginary components represent the horizontal and vertical positions respectively, turns the trace into a one-dimensional signal. The DFT of this complex signal then produces the Fourier series used to produce animations like the opening animation.
 
 ### Epilogue (Animation)
