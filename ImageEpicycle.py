@@ -249,14 +249,14 @@ if __name__ == "__main__":
             # - multiple choice
             self.ax_contour_radio = self.fig.add_axes((0.02, 0.025, 0.3, 0.2))
             self.ax_lsmh_radio = self.fig.add_axes((0.34, 0.025, 0.3, 0.2))
-            # - horizontal sliders
-            self.ax_thresh1 = self.fig.add_axes((0.7, 0.15, 0.2, 0.0225))
-            self.ax_thresh2 = self.fig.add_axes((0.7, 0.05, 0.2, 0.0225))
-            self.ax_tsp_time = self.fig.add_axes((0.7, 0.1, 0.2, 0.0225))
-            self.ax_fps = self.fig.add_axes((0.7, 0.2, 0.2, 0.0225))
-            # self.ax_decimation = self.fig.add_axes((0.12, 0.3, 0.0225, 0.6))
-            # - vertical sliders
-            self.ax_terms = self.fig.add_axes((0.92, 0.3, 0.0225, 0.4))
+            # - sliders
+            sldr_w = 0.0225
+            sldr_len = 0.2
+            self.ax_tsp_time = self.fig.add_axes(
+                (0.75, 0.15, sldr_len, sldr_w))
+            self.ax_thresh1 = self.fig.add_axes((0.75, 0.1, sldr_len, sldr_w))
+            self.ax_thresh2 = self.fig.add_axes((0.75, 0.05, sldr_len, sldr_w))
+            self.ax_terms = self.fig.add_axes((0.95, 0.3, sldr_w / 2, 0.4))
 
         def _setup_widgets(self):
 
@@ -291,7 +291,7 @@ if __name__ == "__main__":
             # TSP configuration
             self.slider_tsp_time = Slider(
                 ax=self.ax_tsp_time, valmin=10, valmax=300, valstep=10,
-                valinit=self.ie.time_limit_seconds, label="t (s)"
+                valinit=self.ie.time_limit_seconds, label="render time"
             )
             self.slider_tsp_time.on_changed(
                 lambda val: setattr(self.ie, "time_limit_seconds", int(val))
@@ -315,10 +315,6 @@ if __name__ == "__main__":
             )  # TODO: update values dynamically
             self.slider_terms.on_changed(self._replot_epicycle)
 
-            self.slider_fps = Slider(
-                ax=self.ax_fps, valmin=10, valmax=100, valinit=30, valstep=5,
-                label="fps", orientation="horizontal"
-            )
             self.slider_terms.on_changed(self._replot_epicycle)
 
         def _preplot(self):
