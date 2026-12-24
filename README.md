@@ -20,7 +20,7 @@ This codebase is written entirely in the [Python programming language](python.or
 ![til](./assets/guidemo.gif)
 
 #### GUI Element Explanation, Left-to-Right, Top-to-Bottom
-##### Load Image
+###### Load Image
 Opens a dialog box to select the file to generate epicycles of. Loading new images will disable the animation until a new one is rendered.
 ###### Render
 Render the animation. This takes a substantial amount of time (by default, one minute), during which the GUI will not respond. Rendering is limited to under 10000 points in the image trace (center plot) for processing power limitations.
