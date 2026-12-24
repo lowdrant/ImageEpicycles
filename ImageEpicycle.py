@@ -242,9 +242,9 @@ if __name__ == "__main__":
 
             # widgets
             # - buttons
-            y = 0.8
+            y = 0.83
             self.ax_btn_load = self.fig.add_axes((0.15, y, 0.16, 0.04))
-            self.ax_btn_tsp = self.fig.add_axes((0.5-0.08, y, 0.16, 0.04))
+            self.ax_btn_tsp = self.fig.add_axes((0.43, y, 0.16, 0.04))
             self.ax_btn_save = self.fig.add_axes((0.7, y, 0.16, 0.04))
             # - multiple choice
             self.ax_contour_radio = self.fig.add_axes((0.02, 0.025, 0.3, 0.2))
