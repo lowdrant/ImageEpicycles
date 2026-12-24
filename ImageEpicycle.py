@@ -420,17 +420,28 @@ if __name__ == "__main__":
         def _save_animation(self, val):
             # https://stackoverflow.com/questions/4325733/save-a-subplot-in-matplotlib
             # idea: spawn a second figure with the same animation and save that
-            anikwargs = dict(
-                dpi=150, writer=animation.PillowWriter(fps=self.fps),
-                savefig_kwargs={"bbox_inches":  # TODO: make this work
-                                self.ax_anim.get_window_extent().transformed(
-                                    self.fig.dpi_scale_trans.inverted())
-                                }
-            )
+            # TODO: for some reason data is not loading into the animation?
             fn = asksaveasfilename(
                 defaultextension=".gif", filetypes=[("", "*.gif")]
             )
             if type(fn) is str and len(fn) > 0:
-                self.ani.save(fn, **anikwargs)  # TODO
+                # TODO: this should work
+                # TODO: consolidate subplot config
+                # TODO: consolidate plot generation
+                # f = plt.figure()
+                # ax = f.add_subplot(111)
+                # ln, = ax.plot([], [], "r")
+
+                # def update(frame):
+                #     ln.set_data(*self.line_pts[frame])
+                # ani = animation.FuncAnimation(
+                #     fig=f, frames=self.frames, interval=self.interval,
+                #     func=update  # , blit=True
+                # )
+                # ani.save(fn, dpi=150, writer=animation.PillowWriter(fps=self.fps))
+                # # self.ani.resume()
+                # plt.close(f)
+                self.ani.save(
+                    fn, dpi=150, writer=animation.PillowWriter(fps=self.fps))
 
     MyInterface()
