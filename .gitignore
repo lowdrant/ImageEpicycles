@@ -3,6 +3,8 @@
 *.gif
 *.png
 *.jpg
+*.mp4
+*.avi
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
