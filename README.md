@@ -1,5 +1,5 @@
 # ImageEpicycles
-Generate epicycles (think [Spirographs](https://en.wikipedia.org/wiki/Spirograph)!) that trace out images.
+Generate epicycles (think [Spirographs](https://en.wikipedia.org/wiki/Spirograph)!) that trace out images. See `Processing Pipeline` towards the end for technical details.
 
 Epicycles are one of [the oldest models for celestial motion](https://en.wikipedia.org/wiki/Deferent_and_epicycle), and made routine appearances in my feed tracing Pokemon silhouettes circa 2026. This project is my attempt to create tooling to reproduce those animations and more, in my own style, without the use of AI.
 
